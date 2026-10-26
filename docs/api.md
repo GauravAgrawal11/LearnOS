@@ -57,3 +57,53 @@ Status values:
 - `"ok"`: Database is reachable and `pgvector` extension is active.
 - `"degraded"`: Database is reachable but `pgvector` extension is missing.
 - `"unhealthy"`: Database connection failed (HTTP 503).
+
+### `POST /projects`
+Creates a new project.
+- **Body:** `{"name": "Machine Learning", "description": "Optional notes"}`
+- **Response:** `201 Created` with project details.
+
+### `GET /projects`
+Lists all active projects with their resource count and activity timestamps.
+- **Response:** `200 OK` `[{ id, name, description, status, resource_count, created_at, last_activity_at }]`
+
+### `GET /projects/{project_id}`
+Retrieves a project by its UUID.
+- **Response:** `200 OK` or `404 Not Found`.
+
+### `PATCH /projects/{project_id}`
+Updates project name or description.
+- **Body:** `{"name": "Updated", "description": "New description"}`
+- **Response:** `200 OK`.
+
+### `DELETE /projects/{project_id}`
+Deletes a project, cascading immediately to child entities, queuing unreferenced assets for purging, and returning a deletion receipt.
+- **Response:** `200 OK` with `DeletionReceiptResponse` (IDs and counts only, no content).
+
+### `POST /projects/{project_id}/resources`
+Adds a resource to a project via YouTube URL, website URL, or file upload (PDF/video).
+- **JSON Body:** `{"url": "https://youtu.be/...", "type": "youtube"}` or `{"url": "https://...", "type": "web"}`
+- **Multipart Form:** `file=@lecture.pdf`
+- **Response:** `201 Created` with resource details, layer statuses (`metadata_status`, `text_status`, `index_status`, `visual_status`), and current stage.
+- Deduplicates automatically against existing `ContentAsset` by canonical video ID or SHA-256 hash. Reusing an asset across projects incurs zero duplicate disk usage and zero duplicate processing.
+
+### `GET /resources/{resource_id}`
+Retrieves resource status and current background pipeline stage.
+- **Response:** `200 OK` with layer statuses and stage name.
+
+### `POST /resources/{resource_id}/retry`
+Resets failed pipeline states and re-queues processing jobs.
+- **Response:** `200 OK` with `{"message": "...", "resource_id": "..."}`.
+
+### `DELETE /resources/{resource_id}`
+Deletes a resource reference from a project and purges the shared asset if unreferenced.
+- **Response:** `200 OK` with deletion receipt.
+
+### `GET /resources/{resource_id}/progress`
+Server-Sent Events (SSE) stream delivering real-time progress events until the resource reaches `ready` or `failed`.
+- **Media Type:** `text/event-stream`
+
+### `POST /maintenance/sweep`
+Executes the orphan sweeper to inspect or remove unreferenced files and orphaned chunks.
+- **Query Params:** `dry_run=true|false`, `grace_period_seconds=60.0`
+- **Response:** `200 OK` with detected/removed counts.
