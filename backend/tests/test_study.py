@@ -92,6 +92,13 @@ def test_quiz_generation_and_attempt_scoring(client: TestClient, db: Session):
     assert len(first_q["options"]) >= 2
     assert first_q["citation"] != ""
 
+    # List quizzes for project
+    list_q_res = client.get(f"/projects/{proj_id}/quizzes")
+    assert list_q_res.status_code == 200
+    quizzes_list = list_q_res.json()
+    assert len(quizzes_list) >= 1
+    assert quizzes_list[0]["id"] == quiz_id
+
     # 3. Submit quiz attempt with correct answer
     chosen_answers = {first_q["id"]: first_q["correct_option_index"]}
     attempt_res = client.post(

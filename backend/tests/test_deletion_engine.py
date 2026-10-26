@@ -311,7 +311,7 @@ def test_failed_file_deletion_recorded_and_retried(db: Session, temp_data_dir: P
     ).scalar_one_or_none()
     assert pending is not None
     assert pending.attempts == 1
-    assert "File locked" in pending.last_error
+    assert pending.last_error is not None and "File locked" in pending.last_error
 
     # Now simulate retry (lock resolved)
     retried = deletion_engine.retry_pending_file_deletions(db)

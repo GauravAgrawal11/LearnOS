@@ -55,6 +55,22 @@ def _build_resource_response(res: Resource, db: Session) -> ResourceResponse:
     )
 
 
+@router.get(
+    "/projects/{project_id}/resources",
+    response_model=list[ResourceResponse],
+    summary="List all resources in a project",
+)
+def list_resources(project_id: uuid.UUID, db: Session = Depends(get_db)) -> list[ResourceResponse]:
+    resources = (
+        db.execute(
+            select(Resource).where(Resource.project_id == project_id).order_by(Resource.created_at.desc())
+        )
+        .scalars()
+        .all()
+    )
+    return [_build_resource_response(r, db) for r in resources]
+
+
 @router.post(
     "/projects/{project_id}/resources",
     response_model=ResourceResponse,

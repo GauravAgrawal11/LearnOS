@@ -14,6 +14,6 @@ def test_cors_origins_parsing():
     settings = Settings(CORS_ORIGINS=["http://localhost:3000", "http://127.0.0.1:3000"])
     assert "http://127.0.0.1:3000" in settings.CORS_ORIGINS
 
-    settings_str = Settings(CORS_ORIGINS='["http://localhost:3000", "http://localhost:3001"]')
+    settings_str = Settings(CORS_ORIGINS='["http://localhost:3000", "http://localhost:3001"]')  # type: ignore[arg-type]
     assert len(settings_str.CORS_ORIGINS) == 2
     assert "http://localhost:3001" in settings_str.CORS_ORIGINS

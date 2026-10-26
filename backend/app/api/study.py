@@ -1,6 +1,7 @@
 import uuid
 
 from fastapi import APIRouter, Depends, status
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -239,6 +240,33 @@ def generate_quiz(
         questions=questions,
         created_at=quiz.created_at,
     )
+
+
+@router.get(
+    "/projects/{project_id}/quizzes",
+    response_model=list[QuizResponse],
+    summary="List all quizzes in a project",
+)
+def list_quizzes(project_id: uuid.UUID, db: Session = Depends(get_db)) -> list[QuizResponse]:
+    from app.models.study import Quiz
+
+    quizzes = (
+        db.execute(
+            select(Quiz).where(Quiz.project_id == project_id).order_by(Quiz.created_at.desc())
+        )
+        .scalars()
+        .all()
+    )
+    return [
+        QuizResponse(
+            id=q.id,
+            project_id=q.project_id,
+            title=q.title,
+            questions=study_service.get_quiz_questions(q.id, db),
+            created_at=q.created_at,
+        )
+        for q in quizzes
+    ]
 
 
 @router.get(

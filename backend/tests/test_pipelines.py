@@ -185,7 +185,9 @@ def test_pipeline_executor_pdf_file(db: Session, temp_data_dir: Path):
 
     chunks = db.execute(select(AssetChunk).where(AssetChunk.asset_id == asset.id)).scalars().all()
     assert len(chunks) == 2
+    assert chunks[0].metadata_json is not None
     assert chunks[0].metadata_json["citation_label"] == "[p.1]"
+    assert chunks[1].metadata_json is not None
     assert chunks[1].metadata_json["citation_label"] == "[p.2]"
 
 
@@ -219,4 +221,5 @@ def test_pipeline_executor_youtube_missing_captions_error(db: Session):
     assert asset.text_status == "failed"
     assert asset.index_status == "failed"
     assert resource.status == "failed"
+    assert asset.error is not None
     assert "No captions available" in asset.error["error"]

@@ -202,3 +202,27 @@ def test_get_resource_details_and_retry(client: TestClient, db: Session):
     db.refresh(r_obj)
     assert r_obj.status == "pending"
     assert r_obj.asset.text_status == "pending"
+
+
+def test_list_resources_in_project(client: TestClient, db: Session):
+    """Test listing all resources associated with a project."""
+    p = client.post("/projects", json={"name": "Listing Project"}).json()
+    p_id = p["id"]
+
+    # Initial list is empty
+    empty_res = client.get(f"/projects/{p_id}/resources")
+    assert empty_res.status_code == 200
+    assert empty_res.json() == []
+
+    # Add a resource
+    client.post(
+        f"/projects/{p_id}/resources",
+        json={"url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "type": "youtube"},
+    )
+    populated_res = client.get(f"/projects/{p_id}/resources")
+    assert populated_res.status_code == 200
+    items = populated_res.json()
+    assert len(items) == 1
+    assert items[0]["kind"] == "youtube"
+    assert items[0]["project_id"] == p_id
+
