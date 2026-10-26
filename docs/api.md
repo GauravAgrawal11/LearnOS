@@ -159,3 +159,46 @@ Sends a message to the assistant, executes grounded retrieval, and generates a c
   - `stream`: boolean (default `false`). When `true`, returns a Server-Sent Events stream (`text/event-stream`).
 - **Response:** `200 OK` with `MessageResponse` and verified citations (`[p.12]`, `[▶️ 04:15]`, `[Web: title]`).
 
+### `POST /projects/{project_id}/notes`
+Creates a new note associated with a project and optional resource.
+- **Body:** `{"title": "Backprop Notes", "content": "Details...", "resource_id": null}`
+- **Response:** `201 Created`.
+
+### `GET /projects/{project_id}/notes`
+Lists all notes for a project.
+- **Response:** `200 OK` `[{ id, title, content, highlights, created_at, updated_at }]`.
+
+### `POST /resources/{resource_id}/highlights`
+Creates a highlighted snippet anchored to a page or timestamp in a resource.
+- **Body:** `{"text": "Key quote", "anchor_data": {"page": 3}}`
+- **Response:** `201 Created`.
+
+### `POST /projects/{project_id}/quizzes/generate`
+Generates a multiple-choice quiz grounded in project resources with JSON schema validation.
+- **Body:** `{"title": "Module Quiz", "num_questions": 5, "topic": "Optimization"}`
+- **Response:** `201 Created` with quiz ID and questions array.
+
+### `POST /quizzes/{quiz_id}/attempts`
+Submits student answers, scores the quiz, saves attempt history, and updates topic mastery statistics.
+- **Body:** `{"selected_answers": {"q1": 0, "q2": 3}}`
+- **Response:** `200 OK` with score, percentage, and explanation details per question.
+
+### `POST /projects/{project_id}/flashcards/generate`
+Generates front/back concept flashcards grounded in project resources and schedules them for spaced repetition.
+- **Body:** `{"num_cards": 5, "topic": "Formulas"}`
+- **Response:** `201 Created` with flashcards array.
+
+### `GET /projects/{project_id}/flashcards/due`
+Retrieves all flashcards due for spaced repetition review today based on SM-2 scheduling.
+- **Response:** `200 OK` with flashcard list.
+
+### `POST /flashcards/{flashcard_id}/review`
+Submits an SM-2 recall rating (0 to 5) for a flashcard, recalculating interval, repetitions, and ease factor.
+- **Body:** `{"quality": 4}`
+- **Response:** `200 OK` with next due date and interval.
+
+### `POST /projects/{project_id}/artifacts/generate`
+Generates executive summaries, study guides, or cheat sheets saved as project artifacts.
+- **Body:** `{"kind": "summary", "topic": "Course Overview"}`
+- **Response:** `201 Created` with artifact content.
+

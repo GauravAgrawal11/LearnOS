@@ -13,6 +13,7 @@ from app.api.maintenance import router as maintenance_router
 from app.api.projects import router as projects_router
 from app.api.resources import router as resources_router
 from app.api.retrieval import router as retrieval_router
+from app.api.study import router as study_router
 from app.core.config import settings
 from app.core.database import SessionLocal, check_db_connectivity
 from app.core.errors import (
@@ -108,4 +109,5 @@ app.include_router(projects_router)
 app.include_router(resources_router)
 app.include_router(retrieval_router)
 app.include_router(chat_router)
+app.include_router(study_router)
 app.include_router(maintenance_router)
