@@ -107,3 +107,29 @@ Server-Sent Events (SSE) stream delivering real-time progress events until the r
 Executes the orphan sweeper to inspect or remove unreferenced files and orphaned chunks.
 - **Query Params:** `dry_run=true|false`, `grace_period_seconds=60.0`
 - **Response:** `200 OK` with detected/removed counts.
+
+### `POST /projects/{project_id}/search`
+Project-scoped semantic vector search across indexed chunks of resources belonging strictly to the project.
+- **Body:** `{"query": "backpropagation loss gradients", "top_k": 5, "resource_ids": null, "min_score": 0.0}`
+- **Response:** `200 OK`
+```json
+{
+  "project_id": "b3d6deb5-c43b-40a5-bbd0-dd75d9d5ab88",
+  "query": "backpropagation loss gradients",
+  "results_count": 2,
+  "chunks": [
+    {
+      "chunk_id": "...",
+      "asset_id": "...",
+      "resource_id": "...",
+      "resource_title": "Lecture Slides",
+      "modality": "text",
+      "content": "...",
+      "metadata_json": { "page_number": 12 },
+      "citation_label": "[p.12]",
+      "score": 0.8842
+    }
+  ]
+}
+```
+
