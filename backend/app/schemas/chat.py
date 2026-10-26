@@ -27,6 +27,7 @@ class MessageResponse(BaseModel):
     chat_id: uuid.UUID
     role: str
     content: str
+    interrupted: bool = False
     citations: list[CitationResponse] = Field(default_factory=list)
     created_at: datetime
 

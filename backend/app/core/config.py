@@ -44,12 +44,30 @@ class Settings(BaseSettings):
     LLM_MODEL: str = "llama3.2:3b"
     OLLAMA_BASE_URL: str = "http://127.0.0.1:11434"
 
-    # Speech & OCR
+    # Speech & OCR & Vision
     WHISPER_MODEL: str = "base"
     OCR_ENGINE: str = "tesseract"
+    MAX_VIDEO_FRAMES: int = Field(default=50, ge=1, le=500)
+    VISION_PROVIDER: Literal["ollama", "mock", "openai"] = "ollama"
+    VISION_MODEL: str = "llava:7b"
+    FRAME_DIFF_THRESHOLD: float = Field(default=25.0, ge=1.0, le=100.0)
+    EDGE_DENSITY_THRESHOLD: float = Field(default=0.08, ge=0.01, le=1.0)
 
     # Local Storage Directory
     DATA_DIR: Path = Path("data")
+
+    # Hardening: Timeouts (seconds)
+    LLM_TIMEOUT_SECONDS: float = Field(default=60.0, ge=1.0)
+    EMBEDDING_TIMEOUT_SECONDS: float = Field(default=30.0, ge=1.0)
+    WHISPER_TIMEOUT_SECONDS: float = Field(default=300.0, ge=1.0)
+    HTTP_CLIENT_TIMEOUT_SECONDS: float = Field(default=15.0, ge=1.0)
+
+    # Hardening: Upload & Storage Quotas
+    MAX_UPLOAD_SIZE_BYTES: int = Field(default=100 * 1024 * 1024, ge=1024)  # 100 MB per file
+    MAX_PROJECT_STORAGE_BYTES: int = Field(default=2 * 1024 * 1024 * 1024, ge=1024)  # 2 GB per project
+
+    # Hardening: Rate Limits (model calls per minute)
+    RATE_LIMIT_MODEL_CALLS_PER_MINUTE: int = Field(default=60, ge=1)
 
     # Web Search (section 0.11)
     WEB_SEARCH_ENABLED: bool = False

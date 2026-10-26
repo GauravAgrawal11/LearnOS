@@ -159,7 +159,7 @@ export default function NotesView({ projectId, projectName }: NotesViewProps) {
             <div className="text-center py-8 text-xs text-slate-400">Loading notes...</div>
           ) : notes.length === 0 ? (
             <div className="text-center py-10 px-2 text-xs text-slate-400">
-              No notes in {projectName} yet. Click "+ New Note" to write one.
+              No notes in {projectName} yet. Click &ldquo;+ New Note&rdquo; to write one.
             </div>
           ) : (
             notes.map((n) => {
@@ -274,7 +274,7 @@ export default function NotesView({ projectId, projectName }: NotesViewProps) {
                       key={h.id}
                       className="p-2.5 rounded-xl bg-amber-50/80 border border-amber-200/80 dark:bg-amber-950/30 dark:border-amber-900 text-xs text-amber-900 dark:text-amber-200 space-y-1"
                     >
-                      <p className="italic">"{h.text}"</p>
+                      <p className="italic">&ldquo;{h.text}&rdquo;</p>
                       {h.anchor_data?.page_number && (
                         <span className="inline-block text-[10px] font-semibold bg-amber-100 dark:bg-amber-900/60 px-1.5 py-0.5 rounded">
                           Page {h.anchor_data.page_number}
@@ -293,7 +293,7 @@ export default function NotesView({ projectId, projectName }: NotesViewProps) {
               No Note Selected
             </h4>
             <p className="text-xs text-slate-500 max-w-sm mt-1">
-              Select an existing note from the sidebar or click "+ New Note" to create a new study document.
+              Select an existing note from the sidebar or click &ldquo;+ New Note&rdquo; to create a new study document.
             </p>
           </div>
         )}

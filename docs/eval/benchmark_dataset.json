@@ -1,0 +1,87 @@
+{
+  "name": "LearnOS Retrieval & Citation Benchmark Dataset",
+  "version": "1.0.0",
+  "description": "Benchmark evaluation dataset for evaluating retrieval recall@k, MRR, latency, and citation support across modalities.",
+  "items": [
+    {
+      "id": "eval-os-01",
+      "topic": "Operating Systems",
+      "question": "How does the OS page fault handler resolve an invalid page reference when demand paging is enabled?",
+      "expected_keywords": ["page fault", "page table", "swap", "frame", "interrupt"],
+      "expected_page": 42,
+      "expected_time_range": null,
+      "reference_context": "When a process attempts to access a page table entry with the present bit set to 0, the MMU raises a page fault hardware trap. The OS kernel traps into the page fault handler, verifies process permissions, selects a free physical frame (or executes page replacement algorithm such as LRU/Clock), issues disk I/O to read the page from swap space into RAM, updates the page table entry, and restarts the faulting instruction.",
+      "reference_answer": "The MMU raises a trap, the OS selects a free physical frame (evicting another page if necessary), reads the missing page from disk swap space into RAM, updates the page table entry, and restarts the instruction."
+    },
+    {
+      "id": "eval-os-02",
+      "topic": "Operating Systems",
+      "question": "What is the difference between preemptive and non-preemptive CPU scheduling?",
+      "expected_keywords": ["preemptive", "scheduling", "quantum", "cpu", "context switch"],
+      "expected_page": 17,
+      "expected_time_range": null,
+      "reference_context": "In non-preemptive scheduling, once a process is allocated the CPU, it keeps the CPU until it terminates or switches to a waiting state. In preemptive scheduling, the OS timer interrupt can forcibly preempt a running process when its time slice expires or when a higher-priority task arrives, triggering a context switch.",
+      "reference_answer": "In non-preemptive scheduling, processes hold the CPU until yielding or termination, whereas in preemptive scheduling, the OS timer or priority scheduler forcibly interrupts running processes."
+    },
+    {
+      "id": "eval-os-03",
+      "topic": "Operating Systems",
+      "question": "Explain the four necessary conditions for a deadlock to occur.",
+      "expected_keywords": ["deadlock", "mutual exclusion", "hold and wait", "no preemption", "circular wait"],
+      "expected_page": 58,
+      "expected_time_range": null,
+      "reference_context": "Coffman's four conditions for deadlock are: 1. Mutual Exclusion (non-shareable resources), 2. Hold and Wait (process holds resources while requesting others), 3. No Preemption (resources cannot be forcibly taken), and 4. Circular Wait (a closed loop chain of processes each waiting for a resource held by the next).",
+      "reference_answer": "A deadlock requires four conditions simultaneously: Mutual Exclusion, Hold and Wait, No Preemption, and Circular Wait."
+    },
+    {
+      "id": "eval-net-01",
+      "topic": "Computer Networks",
+      "question": "Describe the three-way handshake used to establish a TCP connection.",
+      "expected_keywords": ["tcp", "three-way", "handshake", "syn", "ack", "sequence number"],
+      "expected_page": null,
+      "expected_time_range": [120, 195],
+      "reference_context": "To establish a reliable full-duplex TCP connection, the client sends a SYN packet with an initial sequence number (ISN). The server responds with a SYN-ACK packet acknowledging the client's sequence number and proposing its own ISN. Finally, the client sends an ACK packet confirming receipt, transitioning both endpoints to the ESTABLISHED state.",
+      "reference_answer": "TCP connection establishment uses a 3-way handshake: Client sends SYN, server responds with SYN-ACK, and client replies with ACK."
+    },
+    {
+      "id": "eval-net-02",
+      "topic": "Computer Networks",
+      "question": "How does DNS hierarchical resolution work starting from root servers?",
+      "expected_keywords": ["dns", "root", "tld", "authoritative", "nameserver", "resolver"],
+      "expected_page": 89,
+      "expected_time_range": null,
+      "reference_context": "When a recursive resolver misses a DNS query in local cache, it queries one of the 13 root name server clusters. The root server returns the authoritative TLD server (e.g. for .com). The resolver then queries the TLD server, which referrals to the domain's authoritative nameserver, which provides the final IP record (A/AAAA).",
+      "reference_answer": "The recursive resolver queries a root name server, which points to the TLD server, which in turn directs the resolver to the authoritative nameserver for the specific domain."
+    },
+    {
+      "id": "eval-ml-01",
+      "topic": "Machine Learning",
+      "question": "What is the vanishing gradient problem in deep neural networks and how do residual connections mitigate it?",
+      "expected_keywords": ["gradient", "vanishing", "residual", "backpropagation", "skip connection"],
+      "expected_page": 112,
+      "expected_time_range": [450, 560],
+      "reference_context": "In deep networks with saturating activations like sigmoid or tanh, repeated chain-rule multiplication of small derivatives causes gradients to exponentially decay toward zero in early layers, preventing parameter updates. Residual networks (ResNets) introduce skip identity connections, enabling gradients to flow directly backwards without attenuation via the additive identity shortcut F(x) + x.",
+      "reference_answer": "The vanishing gradient problem occurs when gradients shrink exponentially during backpropagation in deep layers; residual skip connections allow gradients to bypass transformations and flow unimpeded."
+    },
+    {
+      "id": "eval-ml-02",
+      "topic": "Machine Learning",
+      "question": "Explain the difference between L1 (Lasso) and L2 (Ridge) regularization.",
+      "expected_keywords": ["regularization", "l1", "l2", "lasso", "ridge", "sparsity"],
+      "expected_page": 34,
+      "expected_time_range": null,
+      "reference_context": "L1 regularization (Lasso) adds the absolute sum of weights to the loss function, producing sparse models where non-essential weights are driven strictly to zero (feature selection). L2 regularization (Ridge) adds the squared magnitude of weights, penalizing large weights and shrinking them continuously toward zero without forcing exact sparsity.",
+      "reference_answer": "L1 (Lasso) adds absolute weight penalties and drives coefficients to zero creating sparse models, while L2 (Ridge) adds squared weight penalties shrinking coefficients smoothly without zeroing them."
+    },
+    {
+      "id": "eval-db-01",
+      "topic": "Databases",
+      "question": "What are the ACID properties in database transaction management?",
+      "expected_keywords": ["acid", "atomicity", "consistency", "isolation", "durability", "transaction"],
+      "expected_page": 14,
+      "expected_time_range": null,
+      "reference_context": "ACID stands for: Atomicity (all-or-nothing execution), Consistency (transactions preserve system invariants and integrity constraints), Isolation (concurrent transactions execute independently without interference, e.g. via 2PL or MVCC), and Durability (committed transactions persist permanently despite crashes via write-ahead logging).",
+      "reference_answer": "ACID guarantees: Atomicity (all or nothing), Consistency (valid state transitions), Isolation (safe concurrent execution), and Durability (persistence via WAL)."
+    }
+  ]
+}

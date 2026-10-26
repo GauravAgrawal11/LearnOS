@@ -1,11 +1,11 @@
-import json
 import uuid
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Response, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.rate_limit import rate_limit_model_calls
 from app.schemas.chat import (
     ChatCreate,
     ChatDetailResponse,
@@ -14,6 +14,7 @@ from app.schemas.chat import (
     MessagePromptRequest,
     MessageResponse,
 )
+from app.schemas.resource import ResourceResponse
 from app.services.chat import chat_service
 
 router = APIRouter(tags=["Chat"])
@@ -129,21 +130,19 @@ def send_message(
     chat_id: uuid.UUID,
     payload: MessagePromptRequest,
     db: Session = Depends(get_db),
+    _rate_limit: None = Depends(rate_limit_model_calls),
 ):
     if payload.stream:
-        # Server-Sent Events token stream
-        def event_stream():
-            for token in chat_service.stream_chat_turn(
+        return StreamingResponse(
+            chat_service.stream_chat_ndjson(
                 chat_id=chat_id,
                 user_content=payload.content,
                 mode=payload.mode,
                 resource_ids=payload.resource_ids,
                 db=db,
-            ):
-                yield f"data: {json.dumps({'token': token})}\n\n"
-            yield f"data: {json.dumps({'done': True})}\n\n"
-
-        return StreamingResponse(event_stream(), media_type="text/event-stream")
+            ),
+            media_type="application/x-ndjson",
+        )
 
     # Synchronous completion
     _, assistant_msg, _, _ = chat_service.process_chat_turn(
@@ -159,6 +158,7 @@ def send_message(
         chat_id=assistant_msg.chat_id,
         role=assistant_msg.role,
         content=assistant_msg.content,
+        interrupted=assistant_msg.interrupted,
         citations=[
             CitationResponse(
                 id=c.id,
@@ -174,3 +174,33 @@ def send_message(
         ],
         created_at=assistant_msg.created_at,
     )
+
+
+@router.post(
+    "/chats/{chat_id}/messages/{message_id}/save-as-source",
+    response_model=ResourceResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Save an assistant message as a new text source (A8)",
+)
+def save_message_as_source(
+    chat_id: uuid.UUID,
+    message_id: uuid.UUID,
+    db: Session = Depends(get_db),
+) -> ResourceResponse:
+    from app.api.resources import _build_resource_response
+
+    res = chat_service.save_message_as_source(chat_id=chat_id, message_id=message_id, db=db)
+    return _build_resource_response(res, db)
+
+
+@router.get(
+    "/chats/{chat_id}/messages/{message_id}/export",
+    summary="Export a chat message as Markdown (A8)",
+)
+def export_message(
+    chat_id: uuid.UUID,
+    message_id: uuid.UUID,
+    db: Session = Depends(get_db),
+) -> Response:
+    md_content = chat_service.export_message_markdown(chat_id=chat_id, message_id=message_id, db=db)
+    return Response(content=md_content, media_type="text/markdown")

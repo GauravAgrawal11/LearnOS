@@ -10,9 +10,12 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.api.chat import router as chat_router
 from app.api.health import router as health_router
 from app.api.maintenance import router as maintenance_router
+from app.api.memory import router as memory_router
+from app.api.models import router as models_router
 from app.api.projects import router as projects_router
 from app.api.resources import router as resources_router
 from app.api.retrieval import router as retrieval_router
+from app.api.studio import router as studio_router
 from app.api.study import router as study_router
 from app.core.config import settings
 from app.core.database import SessionLocal, check_db_connectivity
@@ -43,6 +46,15 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     )
     # Ensure data directory exists
     settings.DATA_DIR.mkdir(parents=True, exist_ok=True)
+
+    # Ensure database schema is initialized
+    try:
+        import app.models as _models  # noqa: F401
+        from app.core.database import Base, engine
+
+        Base.metadata.create_all(bind=engine)
+    except Exception as exc:
+        logger.warning("Database schema auto-creation skipped: %s", exc)
 
     # Startup dry-run orphan check (section 0.6.1)
     try:
@@ -105,9 +117,12 @@ app.add_exception_handler(Exception, unhandled_exception_handler)
 
 # Include API Routers
 app.include_router(health_router)
+app.include_router(models_router)
+app.include_router(memory_router)
 app.include_router(projects_router)
 app.include_router(resources_router)
 app.include_router(retrieval_router)
 app.include_router(chat_router)
+app.include_router(studio_router)
 app.include_router(study_router)
 app.include_router(maintenance_router)

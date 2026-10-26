@@ -57,6 +57,38 @@ class DatabaseUnavailableError(AppError):
         )
 
 
+class RateLimitExceededError(AppError):
+    def __init__(
+        self,
+        message: str = "Rate limit exceeded. Please wait before making more requests.",
+        retry_after: int = 60,
+        details: dict[str, Any] | None = None,
+    ):
+        det = details or {}
+        det["retry_after"] = retry_after
+        super().__init__(
+            message=message,
+            code="RATE_LIMIT_EXCEEDED",
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            details=det,
+        )
+        self.retry_after = retry_after
+
+
+class PayloadTooLargeError(AppError):
+    def __init__(
+        self,
+        message: str = "File or payload exceeds maximum allowed size quota.",
+        details: dict[str, Any] | None = None,
+    ):
+        super().__init__(
+            message=message,
+            code="PAYLOAD_TOO_LARGE",
+            status_code=getattr(status, "HTTP_413_CONTENT_TOO_LARGE", 413),
+            details=details,
+        )
+
+
 def format_error_response(code: str, message: str, details: Any | None = None) -> dict[str, Any]:
     """Uniform error response structure across the application."""
     return {
@@ -70,9 +102,13 @@ def format_error_response(code: str, message: str, details: Any | None = None) -
 
 async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
     logger.warning("Application error: %s (%s)", exc.message, exc.code, extra={"path": request.url.path, "details": exc.details})
+    headers: dict[str, str] = {}
+    if isinstance(exc, RateLimitExceededError):
+        headers["Retry-After"] = str(exc.retry_after)
     return JSONResponse(
         status_code=exc.status_code,
         content=format_error_response(code=exc.code, message=exc.message, details=exc.details),
+        headers=headers,
     )
 
 

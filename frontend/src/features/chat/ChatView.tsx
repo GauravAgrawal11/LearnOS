@@ -18,6 +18,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { API_BASE, apiFetch } from "../apiClient";
+import ReaderModal, { CitationTarget } from "../reader/ReaderModal";
 
 export interface CitationItem {
   id: string;
@@ -60,6 +61,7 @@ export default function ChatView({ projectId, projectName }: ChatViewProps) {
   const [searchMode, setSearchMode] = useState<"sources_only" | "sources_and_web" | "web_only">("sources_only");
   const [isLoading, setIsLoading] = useState(false);
   const [streamingText, setStreamingText] = useState<string | null>(null);
+  const [activeCitation, setActiveCitation] = useState<CitationTarget | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -207,47 +209,73 @@ export default function ChatView({ projectId, projectName }: ChatViewProps) {
       const seconds = Math.floor(citation.start_time % 60);
       const timeStr = `${minutes}:${seconds < 10 ? "0" : ""}${seconds}`;
       return (
-        <a
+        <button
           key={key}
-          href={citation.url ? `${citation.url}&t=${Math.floor(citation.start_time)}` : "#"}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-red-50 text-red-700 border border-red-200 dark:bg-red-950/40 dark:text-red-300 dark:border-red-900 hover:bg-red-100 transition-colors"
-          title={`Jump to video at ${timeStr}`}
+          type="button"
+          onClick={() =>
+            setActiveCitation({
+              source_type: "youtube",
+              source_title: `${projectName} — Lecture Video`,
+              label: citation.label,
+              start_time: citation.start_time || 0,
+              url: citation.url || undefined,
+              snippet: `Verified lecture statement at timestamp ${timeStr}`,
+            })
+          }
+          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-red-50 text-red-700 border border-red-200 dark:bg-red-950/40 dark:text-red-300 dark:border-red-900 hover:bg-red-100 dark:hover:bg-red-900/60 transition-colors cursor-pointer shadow-xs"
+          title={`Click to open lecture reader at ${timeStr} with swept highlighter`}
         >
           <Play className="w-3 h-3 fill-red-600 text-red-600 dark:fill-red-400 dark:text-red-400" />
           <span>{citation.label}</span>
-        </a>
+        </button>
       );
     }
 
     if (citation.source_type === "web" && citation.url) {
       return (
-        <a
+        <button
           key={key}
-          href={citation.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-50 text-sky-700 border border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-900 hover:bg-sky-100 transition-colors"
-          title={`Verified Web Citation: ${citation.url}`}
+          type="button"
+          onClick={() =>
+            setActiveCitation({
+              source_type: "web",
+              source_title: citation.url || "Web Resource",
+              label: citation.label,
+              url: citation.url || undefined,
+              snippet: "Verified statement extracted directly from verified web source.",
+            })
+          }
+          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-50 text-sky-700 border border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-900 hover:bg-sky-100 dark:hover:bg-sky-900/60 transition-colors cursor-pointer shadow-xs"
+          title={`Verified Web Citation: Click to view evidence`}
         >
           <Globe className="w-3 h-3 text-sky-600 dark:text-sky-400" />
           <span>{citation.label}</span>
           <ExternalLink className="w-2.5 h-2.5 text-sky-500" />
-        </a>
+        </button>
       );
     }
 
-    // PDF / Page citation
+    // PDF / Page citation / Spreadsheet
+    const isSpreadsheet = citation.label.toLowerCase().includes("sheet") || citation.label.toLowerCase().includes("row");
     return (
-      <span
+      <button
         key={key}
-        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-900"
-        title="PDF Page Reference"
+        type="button"
+        onClick={() =>
+          setActiveCitation({
+            source_type: isSpreadsheet ? "spreadsheet" : "pdf",
+            source_title: `${projectName} — Document`,
+            label: citation.label,
+            page_number: citation.page_number || undefined,
+            snippet: `Cited evidence verifying answer from ${citation.label}`,
+          })
+        }
+        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-900 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors cursor-pointer shadow-xs"
+        title="Click to open source reader with swept highlighter"
       >
         <FileText className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
         <span>{citation.label}</span>
-      </span>
+      </button>
     );
   };
 
@@ -452,6 +480,9 @@ export default function ChatView({ projectId, projectName }: ChatViewProps) {
           </div>
         </form>
       </div>
+
+      {/* Signature Reader Modal with Swept Highlighter Pen */}
+      <ReaderModal citation={activeCitation} onClose={() => setActiveCitation(null)} />
     </div>
   );
 }

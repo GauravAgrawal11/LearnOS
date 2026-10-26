@@ -19,6 +19,12 @@ from app.providers.speech import (
     TranscriptionSegment,
     get_stt_provider,
 )
+from app.providers.vision import (
+    BaseVisionProvider,
+    MockVisionProvider,
+    OllamaVisionProvider,
+    get_vision_provider,
+)
 from app.providers.web_search import (
     BaseWebSearchProvider,
     BraveWebSearchProvider,
@@ -42,6 +48,10 @@ __all__ = [
     "MockSpeechToTextProvider",
     "TranscriptionSegment",
     "get_stt_provider",
+    "BaseVisionProvider",
+    "MockVisionProvider",
+    "OllamaVisionProvider",
+    "get_vision_provider",
     "BaseWebSearchProvider",
     "SearXNGWebSearchProvider",
     "BraveWebSearchProvider",

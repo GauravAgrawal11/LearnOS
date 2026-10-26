@@ -12,6 +12,8 @@ import {
   Activity,
   ChevronDown,
   Plus,
+  PlayCircle,
+  Search,
 } from "lucide-react";
 import { apiFetch } from "../features/apiClient";
 import ProjectsView, { Project } from "../features/projects/ProjectsView";
@@ -22,6 +24,8 @@ import QuizzesView from "../features/quizzes/QuizzesView";
 import FlashcardsView from "../features/flashcards/FlashcardsView";
 import ArtifactsView from "../features/artifacts/ArtifactsView";
 import DiagnosticsView from "../features/diagnostics/DiagnosticsView";
+import { IntroAnimationModal } from "../components/IntroAnimationModal";
+import { CommandPalette } from "../components/primitives/CommandPalette";
 
 type ActiveTab =
   | "projects"
@@ -38,6 +42,8 @@ export default function WorkspacePage() {
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<ActiveTab>("projects");
   const [loading, setLoading] = useState(true);
+  const [showIntroModal, setShowIntroModal] = useState(false);
+  const [showCmdPalette, setShowCmdPalette] = useState(false);
 
   const fetchProjects = async () => {
     try {
@@ -55,6 +61,18 @@ export default function WorkspacePage() {
 
   useEffect(() => {
     fetchProjects();
+  }, []);
+
+  // Global keyboard shortcuts (Ctrl+K for Command Palette)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setShowCmdPalette((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
   const handleSelectProject = (id: string) => {
@@ -80,7 +98,7 @@ export default function WorkspacePage() {
   return (
     <div className="space-y-6">
       {/* Top Navigation Bar & Project Selector */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-2 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-2 bg-white dark:bg-panel-dark rounded-2xl border border-rule-light dark:border-rule-dark shadow-sm">
         {/* Navigation Tabs */}
         <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
           {navTabs.map((tab) => {
@@ -95,7 +113,7 @@ export default function WorkspacePage() {
                 disabled={isDisabled}
                 className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
                   isActive
-                    ? "bg-indigo-600 text-white shadow-sm"
+                    ? "bg-lagoon text-white shadow-sm"
                     : isDisabled
                     ? "text-slate-300 dark:text-slate-700 cursor-not-allowed"
                     : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
@@ -108,16 +126,33 @@ export default function WorkspacePage() {
           })}
         </div>
 
-        {/* Project Selector Dropdown */}
+        {/* Right Action Tools: Watch Intro, Search & Project Dropdown */}
         <div className="flex items-center gap-2 shrink-0">
+          <button
+            onClick={() => setShowIntroModal(true)}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-lagoon hover:bg-lagoon-50 dark:hover:bg-lagoon-950/40 rounded-xl transition-colors border border-lagoon/20"
+            title="Watch Mascot Intro Animation Video"
+          >
+            <PlayCircle className="w-4 h-4 text-lagoon" />
+            <span className="hidden md:inline">Intro Video</span>
+          </button>
+
+          <button
+            onClick={() => setShowCmdPalette(true)}
+            className="p-2 text-slate-500 hover:text-lagoon hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors"
+            title="Search Workspace (Ctrl+K)"
+          >
+            <Search className="w-4 h-4" />
+          </button>
+
           <div className="relative">
             <select
               value={activeProjectId || ""}
               onChange={(e) => handleSelectProject(e.target.value)}
-              className="appearance-none pl-3 pr-8 py-1.5 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer shadow-sm"
+              className="appearance-none pl-3 pr-8 py-1.5 text-xs font-semibold rounded-xl border border-rule-light dark:border-rule-dark bg-slate-50 dark:bg-slate-800 text-ink-light dark:text-ink-dark focus:outline-none focus:ring-2 focus:ring-lagoon cursor-pointer shadow-xs"
             >
               {projects.length === 0 ? (
-                <option value="">No projects available</option>
+                <option value="">No projects</option>
               ) : (
                 projects.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -131,7 +166,7 @@ export default function WorkspacePage() {
 
           <button
             onClick={() => setActiveTab("projects")}
-            className="p-2 text-slate-500 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors"
+            className="p-2 text-slate-500 hover:text-lagoon hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors"
             title="Manage Projects"
           >
             <Plus className="w-4 h-4" />
@@ -174,6 +209,27 @@ export default function WorkspacePage() {
       )}
 
       {activeTab === "diagnostics" && <DiagnosticsView />}
+
+      {/* Intro Mascot Animation Video Modal */}
+      <IntroAnimationModal
+        forceShow={showIntroModal}
+        onClose={() => setShowIntroModal(false)}
+      />
+
+      {/* Command Palette (Ctrl+K) */}
+      <CommandPalette
+        isOpen={showCmdPalette}
+        onClose={() => setShowCmdPalette(false)}
+        projects={projects}
+        onSelectProject={(id) => {
+          handleSelectProject(id);
+          setShowCmdPalette(false);
+        }}
+        onOpenIntro={() => {
+          setShowCmdPalette(false);
+          setShowIntroModal(true);
+        }}
+      />
     </div>
   );
 }

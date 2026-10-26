@@ -9,6 +9,7 @@ from app.core.config import settings
 from app.core.errors import AppError, ConflictError, NotFoundError
 from app.core.intake_utils import (
     compute_file_sha256,
+    extract_google_sheet_id,
     extract_youtube_id,
     normalize_web_url,
     verify_file_magic,
@@ -42,6 +43,8 @@ class ResourceIntakeService:
             raise NotFoundError(f"Active project with ID '{project_id}' not found")
 
         clean_type = url_type.lower().strip()
+        file_path: str | None = None
+
         if clean_type == "youtube":
             video_id = extract_youtube_id(url)
             if not video_id:
@@ -53,6 +56,38 @@ class ResourceIntakeService:
             kind = "youtube"
             external_key = video_id
             default_title = f"YouTube Video ({video_id})"
+        elif clean_type in ("google_sheet", "sheet") or extract_google_sheet_id(url):
+            clean_url = validate_safe_url(url)
+            sheet_id = extract_google_sheet_id(clean_url)
+            if not sheet_id:
+                raise AppError(
+                    f"Could not extract a valid Google Sheet ID from '{url}'",
+                    code="INVALID_GOOGLE_SHEET_URL",
+                    status_code=400,
+                )
+            from app.core.intake_utils import get_google_sheet_csv_url
+            csv_url = get_google_sheet_csv_url(sheet_id)
+            validate_safe_url(csv_url)
+
+            # Fetch public Google Sheet CSV via safe HTTP request
+            import urllib.request
+            req = urllib.request.Request(csv_url, headers={"User-Agent": "LearnOS/1.0 (local personal study assistant)"})
+            try:
+                with urllib.request.urlopen(req, timeout=15) as resp:
+                    csv_bytes = resp.read()
+            except Exception as e:
+                raise AppError(f"Failed to fetch public Google Sheet CSV: {e}", code="FETCH_FAILED", status_code=400)
+
+            kind = "spreadsheet"
+            external_key = f"google_sheet:{sheet_id}"
+            default_title = f"Google Sheet ({sheet_id[:8]})"
+
+            sheet_dir = settings.DATA_DIR / "spreadsheets"
+            sheet_dir.mkdir(parents=True, exist_ok=True)
+            stored_path = sheet_dir / f"{sheet_id}.csv"
+            stored_path.write_bytes(csv_bytes)
+            file_path = stored_path.relative_to(settings.DATA_DIR).as_posix()
+
         elif clean_type == "web":
             # SSRF validation before normalizing
             clean_url = validate_safe_url(url)
@@ -62,7 +97,7 @@ class ResourceIntakeService:
             default_title = normalized
         else:
             raise AppError(
-                f"Unsupported URL type '{url_type}'. Allowed types: 'youtube', 'web'",
+                f"Unsupported URL type '{url_type}'. Allowed types: 'youtube', 'web', 'google_sheet'",
                 code="INVALID_URL_TYPE",
                 status_code=400,
             )
@@ -72,7 +107,7 @@ class ResourceIntakeService:
             kind=kind,
             external_key=external_key,
             title=default_title,
-            file_path=None,
+            file_path=file_path,
             db=db,
         )
 

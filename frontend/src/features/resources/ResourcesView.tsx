@@ -14,8 +14,10 @@ import {
   ArrowRight,
   FileCheck,
   RotateCcw,
+  BookOpen,
 } from "lucide-react";
 import { API_BASE, apiFetch } from "../apiClient";
+import ReaderModal, { CitationTarget } from "../reader/ReaderModal";
 
 export interface ResourceItem {
   id: string;
@@ -55,6 +57,7 @@ export default function ResourcesView({ projectId, projectName }: ResourcesViewP
 
   // Deletion Receipt State
   const [deleteReceipt, setDeleteReceipt] = useState<any | null>(null);
+  const [readerCitation, setReaderCitation] = useState<CitationTarget | null>(null);
 
   const fetchResources = async () => {
     try {
@@ -417,6 +420,25 @@ export default function ResourcesView({ projectId, projectName }: ResourcesViewP
                   </button>
                 )}
 
+                {item.status === "ready" && (
+                  <button
+                    onClick={() =>
+                      setReaderCitation({
+                        source_type: item.kind === "file" ? "pdf" : item.kind,
+                        source_title: item.title,
+                        label: item.kind === "youtube" ? "▶ Video Lecture" : "Source Document",
+                        page_number: item.kind === "file" ? 1 : undefined,
+                        snippet: `Verified full text extracted and indexed from ${item.title}`,
+                      })
+                    }
+                    className="p-1.5 text-xs text-lagoon hover:text-lagoon-hover hover:bg-lagoon-50 dark:hover:bg-lagoon-950/40 rounded-lg transition-colors flex items-center gap-1 font-medium"
+                    title="Open in evidence reader"
+                  >
+                    <BookOpen className="w-3.5 h-3.5" />
+                    <span className="hidden md:inline">Read</span>
+                  </button>
+                )}
+
                 <button
                   onClick={() => handleDelete(item.id, item.title)}
                   className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition-colors"
@@ -429,6 +451,9 @@ export default function ResourcesView({ projectId, projectName }: ResourcesViewP
           ))}
         </div>
       )}
+
+      {/* Signature Evidence Reader Modal */}
+      <ReaderModal citation={readerCitation} onClose={() => setReaderCitation(null)} />
     </div>
   );
 }

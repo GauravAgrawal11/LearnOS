@@ -3,25 +3,73 @@
 @tailwind utilities;
 
 :root {
-  --background: 210 40% 98%;
-  --foreground: 222 47% 11%;
-  --border: 214 32% 91%;
-  --card: 0 0% 100%;
-  --card-foreground: 222 47% 11%;
+  --ink: #1B2430;
+  --paper: #F6F7F5;
+  --panel: #FFFFFF;
+  --rule: #D9DEE3;
+  --lagoon: #1F6F78;
+  --lagoon-hover: #17575E;
+  --signal: #B3261E;
+  --hl-active: #FFE066;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: 222 47% 7%;
-    --foreground: 210 40% 98%;
-    --border: 217 33% 17%;
-    --card: 222 47% 10%;
-    --card-foreground: 210 40% 98%;
-  }
+.dark {
+  --ink: #E6EAEE;
+  --paper: #12171D;
+  --panel: #1A212A;
+  --rule: #2B343F;
+  --lagoon: #2FA4B0;
+  --lagoon-hover: #40BCC9;
+  --signal: #E05D52;
+  --hl-active: #D4A800;
 }
 
 body {
-  color: hsl(var(--foreground));
-  background: hsl(var(--background));
-  font-feature-settings: "rlig" 1, "calt" 1;
+  color: var(--ink);
+  background-color: var(--paper);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Tabular figures for timestamps, pages, and metrics */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Sweeping highlighter pen animation (B.0 signature interaction) */
+.highlight-pen {
+  background-image: linear-gradient(to right, var(--hl-active, #FFE066), var(--hl-active, #FFE066));
+  background-repeat: no-repeat;
+  background-position: left center;
+  border-radius: 2px;
+  padding: 1px 3px;
+  animation: marker-sweep 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+@keyframes marker-sweep {
+  0% {
+    background-size: 0% 100%;
+    color: inherit;
+  }
+  100% {
+    background-size: 100% 100%;
+    color: #111827;
+  }
+}
+
+/* Minimalist scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(150, 150, 150, 0.25);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(150, 150, 150, 0.45);
 }

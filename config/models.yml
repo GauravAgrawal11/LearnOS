@@ -1,0 +1,34 @@
+chat_models:
+  default: "qwen2.5:7b"
+  fallback: "qwen2.5:3b"
+  alternatives:
+    - "qwen3:4b"
+    - "gemma4:e4b"
+    - "phi4-mini"
+
+embedding_models:
+  default: "bge-m3"
+  dimension: 1024
+  lighter: "qwen3-embedding:0.6b"
+  lighter_dimension: 1024
+
+speech_models:
+  default: "base"
+  engine: "faster-whisper"
+  compute_type: "int8"
+
+ocr:
+  engine: "tesseract"
+  languages: ["eng", "hin"]
+
+vision_models:
+  default: "llava:7b"
+  enabled: true
+
+reranker:
+  default: "bge-reranker-v2-m3"
+  enabled: false
+
+web_search:
+  default_provider: "searxng"
+  searxng_url: "http://127.0.0.1:8080"

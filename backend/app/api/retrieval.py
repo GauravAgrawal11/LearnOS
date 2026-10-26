@@ -33,6 +33,7 @@ def search_project_resources(
         top_k=payload.top_k,
         resource_ids=payload.resource_ids,
         min_score=payload.min_score,
+        hybrid=payload.hybrid,
     )
 
     return RetrievalResponse(

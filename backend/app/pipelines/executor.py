@@ -1,3 +1,4 @@
+from pathlib import Path
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -44,6 +45,9 @@ class PipelineExecutor:
                 self._handle_metadata_stage(asset, db)
             elif stage in ("text", "transcribe", "extract"):
                 self._handle_text_and_index_stage(asset, db)
+            elif stage == "visual":
+                from app.pipelines.visual import process_visual_pipeline
+                process_visual_pipeline(asset, db)
             elif stage == "index":
                 # Direct re-indexing if needed
                 self._handle_text_and_index_stage(asset, db)
@@ -54,14 +58,15 @@ class PipelineExecutor:
             asset.error = {"stage": stage, "error": str(e)}
             if stage == "metadata":
                 asset.metadata_status = "failed"
+            elif stage == "visual":
+                asset.visual_status = "failed"
             else:
                 asset.text_status = "failed"
                 asset.index_status = "failed"
-
-            # Update associated resources to failed
-            resources = db.execute(select(Resource).where(Resource.asset_id == asset.id)).scalars().all()
-            for r in resources:
-                r.status = "failed"
+                # Update associated resources to failed
+                resources = db.execute(select(Resource).where(Resource.asset_id == asset.id)).scalars().all()
+                for r in resources:
+                    r.status = "failed"
             db.commit()
             raise
 
@@ -95,34 +100,59 @@ class PipelineExecutor:
             chunks = chunk_web_content(web_data)
             asset.text_status = "ready"
 
+        elif asset.kind == "spreadsheet" or (asset.kind == "file" and asset.file_path and Path(asset.file_path).suffix.lower() in (".csv", ".xlsx", ".tsv")):
+            if not asset.file_path:
+                raise ValueError(f"ContentAsset {asset.id} has no file_path specified")
+
+            resolved_path = settings.DATA_DIR / asset.file_path
+            ext = resolved_path.suffix.lower()
+
+            from app.pipelines.chunker import chunk_spreadsheet_rows
+            from app.pipelines.spreadsheet import parse_csv_bytes, parse_xlsx_file
+
+            if ext == ".xlsx":
+                sheets = parse_xlsx_file(resolved_path)
+            else:
+                sheets = parse_csv_bytes(resolved_path.read_bytes(), resolved_path.name)
+
+            chunks = []
+            for s in sheets:
+                chunks.extend(
+                    chunk_spreadsheet_rows(
+                        sheet_name=s["sheet_name"],
+                        headers=s["headers"],
+                        rows=s["rows"],
+                    )
+                )
+            asset.text_status = "ready"
+
         elif asset.kind == "file":
             if not asset.file_path:
                 raise ValueError(f"ContentAsset {asset.id} has no file_path specified")
 
             resolved_path = settings.DATA_DIR / asset.file_path
-            # Check if PDF or audio/video
             ext = resolved_path.suffix.lower()
 
+            is_video = ext in (".mp4", ".mov", ".mkv", ".webm")
             if ext == ".pdf":
                 pages = extract_pdf_pages(resolved_path)
                 chunks = chunk_pdf_pages(pages)
                 asset.text_status = "ready"
-            elif ext in (".mp4", ".mov", ".mkv", ".mp3", ".wav", ".m4a"):
+            elif ext in (".mp4", ".mov", ".mkv", ".mp3", ".wav", ".m4a", ".webm"):
                 stt = get_stt_provider()
                 segments = stt.transcribe(resolved_path)
                 chunks = chunk_speech_transcript(segments)
                 asset.text_status = "ready"
-            else:
-                # Text or other file
+            elif ext in (".txt", ".md"):
+                from app.pipelines.chunker import chunk_text_content
                 raw_text = resolved_path.read_text(encoding="utf-8", errors="replace")
-                chunks = [
-                    {
-                        "chunk_index": 0,
-                        "modality": "text",
-                        "content": raw_text,
-                        "metadata_json": {"filename": resolved_path.name},
-                    }
-                ]
+                chunks = chunk_text_content(raw_text, title=asset.title or resolved_path.name)
+                asset.text_status = "ready"
+            else:
+                # Fallback text
+                from app.pipelines.chunker import chunk_text_content
+                raw_text = resolved_path.read_text(encoding="utf-8", errors="replace")
+                chunks = chunk_text_content(raw_text, title=asset.title or resolved_path.name)
                 asset.text_status = "ready"
 
         # Index the chunks into asset_chunks table
@@ -130,13 +160,18 @@ class PipelineExecutor:
         asset.index_status = "ready"
         asset.error = None
 
-        # Mark all associated resources ready
+        # Mark all associated resources ready so user can chat immediately
         resources = db.execute(select(Resource).where(Resource.asset_id == asset.id)).scalars().all()
         for r in resources:
             r.status = "ready"
 
         db.commit()
         logger.info("ContentAsset %s fully indexed with %d chunks and resources marked ready", asset.id, len(chunks))
+
+        # Enqueue background visual pipeline for uploaded videos (Module 9)
+        if asset.kind == "file" and is_video:
+            job_queue.enqueue_job(asset_id=asset.id, stage="visual", resource_id=None, db=db)
+            logger.info("Enqueued visual pipeline job for video asset %s", asset.id)
 
 
 pipeline_executor = PipelineExecutor()

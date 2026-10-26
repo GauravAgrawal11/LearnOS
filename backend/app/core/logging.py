@@ -1,24 +1,40 @@
 import json
 import logging
+import re
 import sys
 from datetime import UTC, datetime
 from typing import Any
 
+SENSITIVE_PATTERNS = [
+    re.compile(r"(?i)(bearer\s+)([A-Za-z0-9_\-\.]+)"),
+    re.compile(r"(?i)(api[_-]?key|password|bearer|secret|token|authorization)\s*[:=]\s*['\"]?([^'\"\s,;]+)"),
+]
+
+
+def mask_sensitive_data(text: str) -> str:
+    """Masks API keys, tokens, and passwords in log messages."""
+    res = text
+    for pattern in SENSITIVE_PATTERNS:
+        res = pattern.sub(r"\1=***REDACTED***", res)
+    return res
+
 
 class StructuredJsonFormatter(logging.Formatter):
-    """Formats log records as structured JSON."""
+    """Formats log records as structured JSON with sensitive data masking."""
 
     def format(self, record: logging.LogRecord) -> str:
+        raw_msg = record.getMessage()
+        masked_msg = mask_sensitive_data(raw_msg)
         log_data: dict[str, Any] = {
             "timestamp": datetime.now(UTC).isoformat(),
             "level": record.levelname,
             "logger": record.name,
-            "message": record.getMessage(),
+            "message": masked_msg,
         }
 
         # Include exception information if present
         if record.exc_info:
-            log_data["exception"] = self.formatException(record.exc_info)
+            log_data["exception"] = mask_sensitive_data(self.formatException(record.exc_info))
 
         # Include extra context attributes attached to record
         extra_keys = {

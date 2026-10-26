@@ -9,6 +9,7 @@ class RetrievalQuery(BaseModel):
     top_k: int = Field(default=5, ge=1, le=50, description="Maximum number of relevant chunks to retrieve")
     resource_ids: list[uuid.UUID] | None = Field(default=None, description="Optional filter to specific resource IDs")
     min_score: float = Field(default=0.0, ge=0.0, le=1.0, description="Minimum similarity threshold")
+    hybrid: bool = Field(default=False, description="Enable hybrid dense + keyword search")
 
 
 class RetrievedChunkResponse(BaseModel):

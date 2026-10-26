@@ -17,7 +17,7 @@ import { apiFetch } from "../apiClient";
 export interface ArtifactItem {
   id: string;
   project_id: string;
-  kind: "summary" | "cheatsheet" | "glossary" | "timeline";
+  kind: "summary" | "cheatsheet" | "glossary" | "timeline" | string;
   content: Record<string, any>;
   created_at: string;
 }
@@ -128,7 +128,7 @@ export default function ArtifactsView({ projectId, projectName }: ArtifactsViewP
             <div className="text-center py-8 text-xs text-slate-400">Loading study guides...</div>
           ) : artifacts.length === 0 ? (
             <div className="text-center py-10 px-2 text-xs text-slate-400">
-              No study guides generated yet. Click "Synthesize" to distill your sources.
+              No study guides generated yet. Click &ldquo;Synthesize&rdquo; to distill your sources.
             </div>
           ) : (
             artifacts.map((a) => {
@@ -239,7 +239,7 @@ export default function ArtifactsView({ projectId, projectName }: ArtifactsViewP
               No Guide Selected
             </h4>
             <p className="text-xs text-slate-500 max-w-sm mt-1">
-              Select an artifact from the list or click "+ Synthesize" to distill your sources into summaries and cheatsheets.
+              Select an artifact from the list or click &ldquo;+ Synthesize&rdquo; to distill your sources into summaries and cheatsheets.
             </p>
           </div>
         )}

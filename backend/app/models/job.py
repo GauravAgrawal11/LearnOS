@@ -29,9 +29,11 @@ class Job(Base):
         index=True,
     )
     stage: Mapped[str] = mapped_column(String(64), nullable=False)  # metadata, transcript, ocr, chunk, embed, etc.
-    status: Mapped[str] = mapped_column(String(32), default="queued", nullable=False, index=True)  # queued, running, succeeded, failed, cancelled
+    status: Mapped[str] = mapped_column(String(32), default="queued", nullable=False, index=True)  # queued, running, succeeded, failed, cancelled, dead
     attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     max_attempts: Mapped[int] = mapped_column(Integer, default=3, nullable=False)
+    batches_done: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    batches_total: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     run_after: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False, index=True)
     locked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

@@ -167,7 +167,7 @@ export default function QuizzesView({ projectId, projectName }: QuizzesViewProps
             <div className="text-center py-8 text-xs text-slate-400">Loading quizzes...</div>
           ) : quizzes.length === 0 ? (
             <div className="text-center py-10 px-2 text-xs text-slate-400">
-              No quizzes yet. Click "Generate" to synthesize grounded questions from your sources.
+              No quizzes yet. Click &ldquo;Generate&rdquo; to synthesize grounded questions from your sources.
             </div>
           ) : (
             quizzes.map((q) => {
@@ -326,7 +326,7 @@ export default function QuizzesView({ projectId, projectName }: QuizzesViewProps
               No Quiz Selected
             </h4>
             <p className="text-xs text-slate-500 max-w-sm mt-1">
-              Select a quiz from the left or click "+ Generate" to synthesize a study quiz from project resources.
+              Select a quiz from the left or click &ldquo;+ Generate&rdquo; to synthesize a study quiz from project resources.
             </p>
           </div>
         )}

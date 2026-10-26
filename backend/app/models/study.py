@@ -78,7 +78,11 @@ class Artifact(Base):
         nullable=False,
         index=True,
     )
-    kind: Mapped[str] = mapped_column(String(64), nullable=False)  # summary | mindmap | study_guide
+    kind: Mapped[str] = mapped_column(String(64), nullable=False)  # summary | mindmap | flashcards | quiz
+    status: Mapped[str] = mapped_column(String(32), default="succeeded", nullable=False)
+    batches_done: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    batches_total: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
     content: Mapped[dict[str, Any]] = mapped_column(json_type(), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False)
 

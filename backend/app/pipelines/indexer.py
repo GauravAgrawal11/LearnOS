@@ -29,8 +29,24 @@ def index_chunks(
     provider = get_embedding_provider()
     texts = [c["content"] for c in chunks]
 
-    logger.info("Embedding %d chunks for asset %s (dim=%d)", len(chunks), asset_id, provider.dimension)
     embeddings = provider.embed_batch(texts)
+
+    if len(embeddings) != len(texts):
+        from app.core.errors import AppError
+        raise AppError(
+            f"Embedding count mismatch: expected {len(texts)} embeddings, got {len(embeddings)}",
+            code="EMBEDDING_COUNT_MISMATCH",
+            status_code=500,
+        )
+
+    for emb in embeddings:
+        if len(emb) != provider.dimension:
+            from app.core.errors import AppError
+            raise AppError(
+                f"Embedding vector width mismatch: expected {provider.dimension}, got {len(emb)}",
+                code="EMBEDDING_WIDTH_MISMATCH",
+                status_code=500,
+            )
 
     inserted_or_updated = 0
 

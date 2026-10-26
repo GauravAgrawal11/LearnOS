@@ -42,7 +42,7 @@ class OllamaLLMProvider(BaseLLMProvider):
     def generate(self, prompt: str, system_prompt: str | None = None) -> str:
         full_system = system_prompt or "You are LearnOS, a grounded personal learning assistant."
         try:
-            with httpx.Client(timeout=60.0) as client:
+            with httpx.Client(timeout=settings.LLM_TIMEOUT_SECONDS) as client:
                 res = client.post(
                     f"{self.base_url}/api/generate",
                     json={
@@ -63,7 +63,7 @@ class OllamaLLMProvider(BaseLLMProvider):
     ) -> Generator[str]:
         full_system = system_prompt or "You are LearnOS, a grounded personal learning assistant."
         try:
-            with httpx.Client(timeout=60.0) as client:
+            with httpx.Client(timeout=settings.LLM_TIMEOUT_SECONDS) as client:
                 with client.stream(
                     "POST",
                     f"{self.base_url}/api/generate",
@@ -96,7 +96,7 @@ class OllamaLLMProvider(BaseLLMProvider):
     ) -> AsyncGenerator[str]:
         full_system = system_prompt or "You are LearnOS, a grounded personal learning assistant."
         try:
-            async with httpx.AsyncClient(timeout=60.0) as client:
+            async with httpx.AsyncClient(timeout=settings.LLM_TIMEOUT_SECONDS) as client:
                 async with client.stream(
                     "POST",
                     f"{self.base_url}/api/generate",

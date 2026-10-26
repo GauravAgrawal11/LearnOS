@@ -15,6 +15,8 @@ from app.core.logging import get_logger
 from app.models.asset import AssetChunk, ContentAsset
 from app.models.chat import Chat
 from app.models.deletion import DeletionReceipt, PendingFileDeletion
+from app.models.job import Job
+from app.models.memory import Memory
 from app.models.note import Note
 from app.models.project import Project
 from app.models.resource import Resource
@@ -236,9 +238,11 @@ class DeletionEngine:
             "chats": db.query(Chat).count(),
             "notes": db.query(Note).count(),
             "quizzes": db.query(Quiz).count(),
+            "memories": db.query(Memory).count(),
         }
 
-        # Delete all projects and orphaned assets in one transaction
+        # Delete all projects, orphaned assets, and persistent memories in one transaction
+        db.query(Memory).delete()
         db.query(Project).delete()
         db.query(ContentAsset).delete()
         db.commit()
@@ -286,7 +290,10 @@ class DeletionEngine:
         """Deletes a file or directory on disk. On failure, records in pending_file_deletions."""
         p = Path(path_str)
         if not p.is_absolute():
-            p = self.data_dir / path_str
+            if p.exists():
+                p = p.resolve()
+            else:
+                p = (self.data_dir / path_str).resolve()
 
         if not p.exists():
             return True, 0
@@ -418,6 +425,21 @@ class DeletionEngine:
         for fp in db_file_paths:
             if not Path(fp).exists():
                 findings["missing_files"].append(fp)
+
+        # 5. Sweep abandoned dead jobs (A9)
+        stale_cutoff = datetime.now(UTC) - timedelta(minutes=10)
+        dead_jobs = db.execute(
+            select(Job).where(
+                Job.status == "running",
+                Job.locked_at <= stale_cutoff,
+            )
+        ).scalars().all()
+        findings["dead_jobs_marked"] = len(dead_jobs)
+        if not dry_run and dead_jobs:
+            for dj in dead_jobs:
+                dj.status = "dead"
+                dj.error = "Worker abandoned job or timed out"
+            db.commit()
 
         return findings
 

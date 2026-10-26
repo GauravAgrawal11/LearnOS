@@ -58,3 +58,7 @@ postgres_data/
 Thumbs.db
 .vscode/
 .idea/
+
+# Local tools & downloads
+backend/tools/
+*.zip

@@ -27,3 +27,19 @@ class HealthResponse(BaseModel):
     timestamp: str
     database: DatabaseHealth
     config: SystemConfigHealth
+
+
+class ComponentHealth(BaseModel):
+    status: Literal["ok", "degraded", "unhealthy"]
+    latency_ms: float
+    details: dict[str, str | int | float | bool | None] | None = None
+    error: str | None = None
+
+
+class DeepHealthResponse(BaseModel):
+    status: Literal["ok", "degraded", "unhealthy"]
+    version: str
+    timestamp: str
+    database: ComponentHealth
+    embedding_model: ComponentHealth
+    vector_store: ComponentHealth

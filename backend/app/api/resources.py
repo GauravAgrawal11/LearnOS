@@ -7,13 +7,17 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.database import get_db
-from app.core.errors import AppError, NotFoundError
+from app.core.errors import AppError, NotFoundError, PayloadTooLargeError
+from app.models.asset import AssetChunk
 from app.models.job import Job
 from app.models.resource import Resource
 from app.schemas.project import DeletionReceiptResponse
 from app.schemas.resource import (
     AssetLayerStatuses,
+    ChunkBoundingBox,
+    ChunkLocateResponse,
     ResourceCreateURL,
     ResourceResponse,
     ResourceRetryResponse,
@@ -34,6 +38,13 @@ def _build_resource_response(res: Resource, db: Session) -> ResourceResponse:
     ).scalar_one_or_none()
 
     current_stage = active_job.stage if active_job else ("ready" if asset.index_status == "ready" else None)
+    batches_done = active_job.batches_done if active_job else (1 if asset.index_status == "ready" else 0)
+    batches_total = active_job.batches_total if active_job else 1
+
+    shared_resources = db.execute(
+        select(Resource).where(Resource.asset_id == asset.id)
+    ).scalars().all()
+    shared_count = len(shared_resources)
 
     return ResourceResponse(
         id=res.id,
@@ -49,6 +60,9 @@ def _build_resource_response(res: Resource, db: Session) -> ResourceResponse:
             visual_status=asset.visual_status,
         ),
         current_stage=current_stage,
+        batches_done=batches_done,
+        batches_total=batches_total,
+        shared_count=shared_count,
         error=asset.error,
         file_path=asset.file_path,
         created_at=res.created_at,
@@ -91,7 +105,16 @@ async def create_resource(
     # Multipart form / file upload
     if "multipart/form-data" in content_type:
         if file is not None:
+            cl = request.headers.get("content-length")
+            if cl and int(cl) > settings.MAX_UPLOAD_SIZE_BYTES:
+                max_mb = settings.MAX_UPLOAD_SIZE_BYTES // (1024 * 1024)
+                raise PayloadTooLargeError(f"Uploaded file exceeds quota limit of {max_mb} MB")
+
             file_bytes = await file.read()
+            if len(file_bytes) > settings.MAX_UPLOAD_SIZE_BYTES:
+                max_mb = settings.MAX_UPLOAD_SIZE_BYTES // (1024 * 1024)
+                raise PayloadTooLargeError(f"Uploaded file exceeds quota limit of {max_mb} MB")
+
             filename = file.filename or "uploaded_file"
             res = resource_intake.intake_upload(
                 project_id=project_id,
@@ -186,10 +209,15 @@ async def stream_resource_progress(resource_id: uuid.UUID, db: Session = Depends
             ).scalar_one_or_none()
 
             stage_name = active_job.stage if active_job else ("ready" if asset.index_status == "ready" else "pending")
+            batches_done = active_job.batches_done if active_job else (1 if asset.index_status == "ready" else 0)
+            batches_total = active_job.batches_total if active_job else 1
+
             progress_data = {
                 "resource_id": str(resource_id),
                 "status": res_obj.status,
                 "stage": stage_name,
+                "batches_done": batches_done,
+                "batches_total": batches_total,
                 "metadata_status": asset.metadata_status,
                 "text_status": asset.text_status,
                 "index_status": asset.index_status,
@@ -203,3 +231,55 @@ async def stream_resource_progress(resource_id: uuid.UUID, db: Session = Depends
             await asyncio.sleep(1.0)
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
+
+
+@router.get(
+    "/projects/{project_id}/resources/{resource_id}/chunks/{chunk_index}/locate",
+    response_model=ChunkLocateResponse,
+    summary="Get precise page and bounding boxes for a cited chunk",
+)
+def locate_chunk(
+    project_id: uuid.UUID,
+    resource_id: uuid.UUID,
+    chunk_index: int,
+    db: Session = Depends(get_db),
+) -> ChunkLocateResponse:
+    res = db.get(Resource, resource_id)
+    if not res or res.project_id != project_id:
+        raise NotFoundError(f"Resource '{resource_id}' not found in project '{project_id}'")
+
+    chunk = db.execute(
+        select(AssetChunk).where(
+            AssetChunk.asset_id == res.asset_id,
+            AssetChunk.chunk_index == chunk_index,
+        )
+    ).scalar_one_or_none()
+
+    if not chunk:
+        raise NotFoundError(f"Chunk with index {chunk_index} not found for resource '{resource_id}'")
+
+    meta = chunk.metadata_json or {}
+    raw_boxes = meta.get("layout_boxes", [])
+    boxes = [
+        ChunkBoundingBox(
+            x0=float(b.get("x0", 72.0)),
+            y0=float(b.get("y0", 72.0)),
+            x1=float(b.get("x1", 300.0)),
+            y1=float(b.get("y1", 90.0)),
+        )
+        for b in raw_boxes
+        if isinstance(b, dict) and "x0" in b
+    ]
+
+    approximate = meta.get("approximate", len(boxes) == 0)
+    if not boxes:
+        boxes = [ChunkBoundingBox(x0=72.0, y0=140.0, x1=540.0, y1=240.0)]
+        approximate = True
+
+    return ChunkLocateResponse(
+        chunk_index=chunk.chunk_index,
+        page=chunk.page_number or meta.get("page_number") or 1,
+        boxes=boxes,
+        approximate=approximate,
+        citation_label=meta.get("citation_label"),
+    )

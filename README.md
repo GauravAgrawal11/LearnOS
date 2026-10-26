@@ -28,15 +28,21 @@ All data stays strictly local in PostgreSQL (with `pgvector` via Docker Compose)
    - Quizzes: LLM structured question generation, retry validation, attempt scoring, and topic mastery tracking.
    - Spaced Repetition Flashcards: SuperMemo SM-2 algorithm schedule tracking (quality 0–5, ease factor, interval calculation).
    - Study Artifacts: Executive summaries, cheat sheets, glossaries, and timelines.
-8. **Interactive Frontend Workspace (Module 8):** Complete responsive workspace UI in Next.js 14 App Router, Tailwind CSS, and Lucide icons:
-   - Workspace Manager: Project switcher, creation modal, delete project with deletion receipts.
-   - Resource Intake: Drawers for YouTube, Web, and PDF/media uploads with live status chips and retry actions.
-   - Grounded Chat: Multi-session chat thread, mode pills, and interactive citation chips (jumping to timestamps/pages).
-   - Notes & Highlights: Dual-pane markdown editor with anchored highlights viewer.
-   - Quiz Center: Interactive quiz generator, option selector, and score breakdown with explanations.
-   - Spaced Repetition Player: 3D flip-card deck with SM-2 recall rating buttons (0–5).
-   - Study Guides: Artifact synthesizer and formatted view.
-   - System Diagnostics: Live probe of backend, PostgreSQL latency, pgvector version, and one-click orphan sweeper.
+8. **Interactive Frontend Workspace (Module 8):** Complete responsive workspace UI in Next.js 14 App Router, Tailwind CSS, and Lucide icons.
+9. **Visual Pipeline for Uploaded Lecture Videos (Module 9):**
+   - Scene & slide change keyframe extraction at 1 fps using frame difference & histogram correlation.
+   - Near-identical frame deduplication with per-video frame capping (`MAX_VIDEO_FRAMES`).
+   - Tesseract OCR extraction on keyframes.
+   - Vision Language Model (Ollama LLaVA / mock) inference on diagrams, equations, and charts based on Canny edge density & math heuristics.
+   - Creates and indexes `ocr` and `visual` modality chunks with `[Slide ▶ MM:SS]` / `[Visual ▶ MM:SS]` citations, linked to the nearest speech transcript chunk.
+   - Independent `visual_status` allowing grounded chat to function before visual analysis completes.
+   - Complete asset deletion cascades to all stored frames on disk and visual chunks.
+10. **Evaluation, Hardening, Backup & Export (Module 10):**
+    - **Retrieval Evaluation Harness:** Automated evaluation script (`backend/scripts/evaluate_retrieval.py`) evaluating Recall@k, MRR, and search latency across configurations (dense vs hybrid search, chunk sizes 250/500/1000) using `docs/eval/benchmark_dataset.json`, generating `docs/eval/report.md`.
+    - **Citation-Support Checker:** Fact grounding verification (`backend/scripts/check_citations.py`) analyzing cited chunks for claims and flagging unsupported statements.
+    - **Hardening:** Timeouts (`LLM_TIMEOUT_SECONDS`, `WHISPER_TIMEOUT_SECONDS`), sliding-window model rate limiting with HTTP 429 & `Retry-After`, upload quota enforcement (`MAX_UPLOAD_SIZE_BYTES = 100MB`), sensitive credential masking in structured logs, and SSRF defenses.
+    - **Project Export & Import:** Single-click export of projects to self-contained ZIP archives (`GET /projects/{id}/export`) with `project.json`, `manifest.json`, and Markdown notes with YAML frontmatter, and round-trip restore (`POST /projects/import`).
+    - Full system backup and disaster recovery instructions documented in `docs/backup_restore.md`.
 
 ---
 
@@ -44,6 +50,23 @@ All data stays strictly local in PostgreSQL (with `pgvector` via Docker Compose)
 - **Python:** 3.12 or 3.13
 - **Docker & Docker Compose:** for PostgreSQL + `pgvector`
 - **Node.js:** v18+ or v20+ (for Next.js frontend)
+- **Ollama:** for local LLM and Vision models (optional for mock mode)
+
+---
+
+## Ollama Model Setup (Local GPU Optimization)
+
+Pull the models recommended for 4–6 GB VRAM GPUs (e.g., RTX 3050):
+```bash
+# Chat LLM (Fast, high-quality instruction following)
+ollama pull llama3.2:3b
+
+# Vision Language Model for slide diagrams and equations (Module 9)
+ollama pull llava:7b
+
+# Dense Embedding Model (1024-dim, multilingual)
+ollama pull nomic-embed-text
+```
 
 ---
 
@@ -61,7 +84,7 @@ docker compose ps
 ### 2. Set Up the Backend
 In a terminal:
 ```bash
-# From repository root, create virtual environment if not already present
+# Create virtual environment if not already present
 python -m venv backend/.venv
 
 # Activate virtual environment (Windows PowerShell)
@@ -79,7 +102,8 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
 Backend API will be live at: `http://127.0.0.1:8000`  
-Health check endpoint: `http://127.0.0.1:8000/health`
+Health check endpoint: `http://127.0.0.1:8000/health`  
+Deep health probe: `http://127.0.0.1:8000/health/deep`
 
 ### 3. Run the Background Worker
 In a separate terminal:
@@ -93,7 +117,16 @@ To run a single heartbeat check:
 python -m app.workers.run --once
 ```
 
-### 4. Run the Frontend
+### 4. Run the Evaluation & Citation Verification Scripts
+```bash
+# Run retrieval evaluation benchmark matrix
+python backend/scripts/evaluate_retrieval.py
+
+# Run citation grounding and support verification
+python backend/scripts/check_citations.py
+```
+
+### 5. Run the Frontend
 In a separate terminal:
 ```bash
 cd frontend
@@ -106,34 +139,22 @@ Open `http://localhost:3000` in your browser.
 
 ## Testing & Code Quality
 
-### Backend Tests (64 Passing Tests)
 ```bash
-# Run test suite
+# Run full backend test suite (unit, integration & pipeline tests)
 backend\.venv\Scripts\pytest backend
 
 # Code linting (0 errors)
 backend\.venv\Scripts\ruff check backend
 
-# Type checking (0 errors across all 77 files)
+# Type checking (0 errors across all 99 source files)
 backend\.venv\Scripts\mypy backend --config-file backend\pyproject.toml
 ```
 
 ---
 
-## Monorepo Layout
+## Backup & Recovery
 
-```
-learnos/
-├── frontend/            (Next.js App Router, Tailwind CSS, Lucide icons)
-│   ├── src/app/         (App layout, master workspace navigation)
-│   └── src/features/    (Features: projects, resources, chat, notes, quizzes, flashcards, artifacts, diagnostics)
-├── backend/
-│   ├── app/             (FastAPI, core, api, models, schemas, services, repositories, providers, pipelines, workers)
-│   ├── migrations/      (Alembic database migrations)
-│   └── tests/           (Pytest test suite - 64 unit & integration tests)
-├── data/                (Local storage for uploads, extracted audio/frames — git-ignored)
-├── docs/                (architecture.md, database.md, api.md, decisions.md, PROJECT_RULES.md)
-├── docker-compose.yml   (PostgreSQL + pgvector container, optional SearXNG)
-├── .env.example         (Template for backend environment configuration)
-└── README.md
-```
+- **Export Project (ZIP):** `GET /projects/{id}/export` downloads a complete bundle including `project.json`, `manifest.json`, and Markdown notes.
+- **Import Project (ZIP):** `POST /projects/import` restores the project graph atomically.
+- **Full Database Dump:** `docker exec -t learnos-db pg_dump -U postgres -d learnos > backup_learnos.sql`
+- Detailed recovery instructions are in `docs/backup_restore.md`.

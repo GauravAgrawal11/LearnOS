@@ -1,3 +1,4 @@
+import json
 import uuid
 
 from fastapi.testclient import TestClient
@@ -123,8 +124,8 @@ def test_chat_web_search_mode_integration(client: TestClient, db: Session):
         settings.WEB_SEARCH_ENABLED = old_enabled
 
 
-def test_chat_streaming_sse_endpoint(client: TestClient, db: Session):
-    """POST /chats/{id}/messages with stream=True returns text/event-stream tokens."""
+def test_chat_streaming_ndjson_endpoint(client: TestClient, db: Session):
+    """POST /chats/{id}/messages with stream=True returns application/x-ndjson events (A4)."""
     p = client.post("/projects", json={"name": "Streaming Project"}).json()
     proj_id = uuid.UUID(p["id"])
     chat = chat_service.create_chat(proj_id, "Stream Chat", db)
@@ -134,7 +135,7 @@ def test_chat_streaming_sse_endpoint(client: TestClient, db: Session):
         json={"content": "Hello stream test", "stream": True},
     )
     assert res.status_code == 200
-    assert "text/event-stream" in res.headers["content-type"]
-    body = res.text
-    assert "data: " in body
-    assert '"done": true' in body.lower()
+    assert "application/x-ndjson" in res.headers["content-type"]
+    lines = [json.loads(line) for line in res.text.strip().split("\n") if line.strip()]
+    assert any(line.get("event") == "meta" for line in lines)
+    assert any(line.get("event") in ("delta", "done") for line in lines)

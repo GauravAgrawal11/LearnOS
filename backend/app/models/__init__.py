@@ -2,6 +2,7 @@ from app.models.asset import AssetChunk, ContentAsset
 from app.models.chat import Chat, Citation, Message
 from app.models.deletion import DeletionReceipt, PendingFileDeletion
 from app.models.job import Job
+from app.models.memory import Memory
 from app.models.note import Highlight, Note
 from app.models.project import Project
 from app.models.resource import Resource
@@ -14,6 +15,7 @@ __all__ = [
     "AssetChunk",
     "Resource",
     "Job",
+    "Memory",
     "Chat",
     "Message",
     "Citation",

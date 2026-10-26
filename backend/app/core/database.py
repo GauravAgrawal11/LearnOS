@@ -10,12 +10,15 @@ from app.core.logging import get_logger
 logger = get_logger(__name__)
 
 # Engine configuration
+connect_args: dict = {"check_same_thread": False} if "sqlite" in settings.DATABASE_URL else {"connect_timeout": 3}
+engine_kwargs: dict = {"pool_pre_ping": True, "connect_args": connect_args}
+if "sqlite" not in settings.DATABASE_URL:
+    engine_kwargs["pool_size"] = 5
+    engine_kwargs["max_overflow"] = 10
+
 engine = create_engine(
     settings.DATABASE_URL,
-    pool_pre_ping=True,
-    pool_size=5,
-    max_overflow=10,
-    connect_args={"connect_timeout": 3},
+    **engine_kwargs,
 )
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
