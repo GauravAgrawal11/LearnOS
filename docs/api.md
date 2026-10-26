@@ -133,3 +133,29 @@ Project-scoped semantic vector search across indexed chunks of resources belongi
 }
 ```
 
+### `POST /projects/{project_id}/chats`
+Creates a new grounded chat conversation within a project.
+- **Body:** `{"title": "Exam Prep Q&A"}`
+- **Response:** `201 Created` with chat record.
+
+### `GET /projects/{project_id}/chats`
+Lists all chat conversations for a project ordered by last update.
+- **Response:** `200 OK` `[{ id, project_id, title, created_at, updated_at, message_count }]`
+
+### `GET /chats/{chat_id}`
+Retrieves a chat conversation with its full message history and verified source citations.
+- **Response:** `200 OK` with messages and citations array.
+
+### `DELETE /chats/{chat_id}`
+Deletes a chat conversation and cascades deletion to messages, citations, and associated web search runs.
+- **Response:** `204 No Content`.
+
+### `POST /chats/{chat_id}/messages`
+Sends a message to the assistant, executes grounded retrieval, and generates a cited answer.
+- **Body:**
+  - `content`: question text
+  - `mode`: `"sources_only"` (default), `"sources_and_web"`, or `"web_only"`
+  - `resource_ids`: optional list of resource UUIDs to restrict retrieval
+  - `stream`: boolean (default `false`). When `true`, returns a Server-Sent Events stream (`text/event-stream`).
+- **Response:** `200 OK` with `MessageResponse` and verified citations (`[p.12]`, `[▶️ 04:15]`, `[Web: title]`).
+
