@@ -1,35 +1,105 @@
+@import "katex/dist/katex.min.css";
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  --ink: #1B2430;
-  --paper: #F6F7F5;
-  --panel: #FFFFFF;
-  --rule: #D9DEE3;
-  --lagoon: #1F6F78;
-  --lagoon-hover: #17575E;
-  --signal: #B3261E;
-  --hl-active: #FFE066;
+  /* Semantic Tokens (Light - Optional) */
+  --bg: #F6F7F5;
+  --surface: #FFFFFF;
+  --surface-2: #F0F2F1;
+  --surface-3: #E8EBEA;
+  --border: #D9DEE3;
+  --text: #1B2430;
+  --text-muted: #5B6672;
+  --accent: #1F6F78;
+  --accent-hover: #17575E;
+  --accent-contrast: #FFFFFF;
+  --danger: #B3261E;
+  --success: #2E7D5B;
+  --warning: #8A5A00;
+
+  /* Backward Compatibility Aliases */
+  --ink: var(--text);
+  --paper: var(--bg);
+  --panel: var(--surface);
+  --rule: var(--border);
+  --lagoon: var(--accent);
+  --lagoon-hover: var(--accent-hover);
+  --signal: var(--danger);
+
+  /* Citation Highlight Set (Light: solid vibrant) */
+  --hl-yellow: #FFE066;
+  --hl-mint: #A8E6CF;
+  --hl-pink: #FFB3C1;
+  --hl-blue: #A5D8FF;
+  --hl-lavender: #D0BFFF;
+  --hl-active: var(--hl-yellow);
+
+  color-scheme: light;
 }
 
 .dark {
-  --ink: #E6EAEE;
-  --paper: #12171D;
-  --panel: #1A212A;
-  --rule: #2B343F;
-  --lagoon: #2FA4B0;
-  --lagoon-hover: #40BCC9;
-  --signal: #E05D52;
-  --hl-active: #D4A800;
+  /* Semantic Tokens (Black - Default non-negotiable) */
+  --bg: #000000;
+  --surface: #0A0A0B;
+  --surface-2: #121214;
+  --surface-3: #1A1A1D;
+  --border: #26262B;
+  --text: #EDEDEF;
+  --text-muted: #A0A0A8;
+  --accent: #3FB8C4;
+  --accent-hover: #4ECEFA;
+  --accent-contrast: #031316;
+  --danger: #FF8A80;
+  --success: #5CC49A;
+  --warning: #E3B34F;
+
+  /* Backward Compatibility Aliases */
+  --ink: var(--text);
+  --paper: var(--bg);
+  --panel: var(--surface);
+  --rule: var(--border);
+  --lagoon: var(--accent);
+  --lagoon-hover: var(--accent-hover);
+  --signal: var(--danger);
+
+  /* Citation Highlight Set (Dark: translucent overlays ~38% opacity) */
+  --hl-yellow: rgba(255, 224, 102, 0.38);
+  --hl-mint: rgba(168, 230, 207, 0.38);
+  --hl-pink: rgba(255, 179, 193, 0.38);
+  --hl-blue: rgba(165, 216, 255, 0.38);
+  --hl-lavender: rgba(208, 191, 255, 0.38);
+  --hl-active: var(--hl-yellow);
+
+  color-scheme: dark;
 }
 
-body {
-  color: var(--ink);
-  background-color: var(--paper);
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+html, body {
+  width: 100vw;
+  height: 100dvh;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Devanagari", sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+
+
+/* Firefox thin dark scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+/* Accessible 2px focus ring with offset */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* Tabular figures for timestamps, pages, and metrics */
@@ -67,9 +137,93 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(150, 150, 150, 0.25);
+  background: var(--border);
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(150, 150, 150, 0.45);
+  background: var(--text-muted);
+}
+
+/* Cinematic Opening Reveal Animations */
+@keyframes hero-zoom-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.92) translateY(12px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes hero-fade-out {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.08);
+    filter: blur(12px);
+  }
+}
+
+@keyframes main-reveal {
+  0% {
+    opacity: 0;
+    transform: scale(0.97) translateY(8px);
+    filter: blur(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+    filter: blur(0px);
+  }
+}
+
+@keyframes ambient-glow {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.6;
+    transform: scale(1.05);
+  }
+}
+
+.animate-hero-in {
+  animation: none !important;
+}
+
+.animate-hero-out {
+  animation: none !important;
+}
+
+.animate-main-reveal {
+  animation: none !important;
+}
+
+.animate-ambient-glow {
+  animation: none !important;
+}
+
+/* Static Dotted Background Grid */
+.bg-dotted-grid {
+  background-image: radial-gradient(circle, rgba(255, 255, 255, 0.08) 1.25px, transparent 1.25px);
+  background-size: 24px 24px;
+}
+
+.animate-dotted-drift {
+  animation: none !important;
+}
+
+.animate-thinking-shimmer {
+  background: rgba(63, 184, 196, 0.12);
+  animation: none !important;
+}
+
+.animate-pulse-subtle {
+  animation: none !important;
 }

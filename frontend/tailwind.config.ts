@@ -11,41 +11,67 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
+        // Semantic Tokens (CSS Variables)
+        bg: "var(--bg)",
+        surface: {
+          DEFAULT: "var(--surface)",
+          2: "var(--surface-2)",
+          3: "var(--surface-3)",
+        },
+        border: "var(--border)",
+        text: {
+          DEFAULT: "var(--text)",
+          muted: "var(--text-muted)",
+        },
+        accent: {
+          DEFAULT: "var(--accent)",
+          hover: "var(--accent-hover)",
+          contrast: "var(--accent-contrast)",
+        },
+        danger: "var(--danger)",
+        success: "var(--success)",
+        warning: "var(--warning)",
+
+        // Backward-compatible aliases
         ink: {
+          DEFAULT: "var(--text)",
           light: "#1B2430",
-          dark: "#E6EAEE",
+          dark: "#EDEDEF",
         },
         paper: {
+          DEFAULT: "var(--bg)",
           light: "#F6F7F5",
-          dark: "#12171D",
+          dark: "#000000",
         },
         panel: {
+          DEFAULT: "var(--surface)",
           light: "#FFFFFF",
-          dark: "#1A212A",
+          dark: "#0A0A0B",
         },
         rule: {
+          DEFAULT: "var(--border)",
           light: "#D9DEE3",
-          dark: "#2B343F",
+          dark: "#26262B",
         },
         lagoon: {
-          DEFAULT: "#1F6F78",
-          hover: "#17575E",
-          light: "#2FA4B0",
+          DEFAULT: "var(--accent)",
+          hover: "var(--accent-hover)",
+          light: "#3FB8C4",
           50: "#EEF8F9",
           100: "#D3EFF1",
           900: "#0D353A",
         },
         signal: {
-          DEFAULT: "#B3261E",
-          light: "#E05D52",
+          DEFAULT: "var(--danger)",
+          light: "#F08A82",
           50: "#FDF2F2",
         },
         highlight: {
-          yellow: "#FFE066",
-          mint: "#A8E6CF",
-          pink: "#FFB3C1",
-          blue: "#A5D8FF",
-          lavender: "#D0BFFF",
+          yellow: "var(--hl-yellow)",
+          mint: "var(--hl-mint)",
+          pink: "var(--hl-pink)",
+          blue: "var(--hl-blue)",
+          lavender: "var(--hl-lavender)",
         },
       },
       keyframes: {

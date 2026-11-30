@@ -74,6 +74,44 @@ def extract_pdf_pages(pdf_path: Path) -> list[dict[str, Any]]:
             )
 
     if total_chars == 0 and total_pages > 0:
-        logger.warning("PDF %s contains 0 extracted characters. It may be scanned or image-only.", pdf_path.name)
+        logger.warning("PDF %s contains 0 extracted characters. Triggering Windows Native OCR fallback...", pdf_path.name)
+        try:
+            import json
+            import subprocess
+            import tempfile
+
+            with tempfile.TemporaryDirectory() as tmp_dir:
+                script_path = Path(__file__).resolve().parents[3] / "scripts" / "render_and_ocr_pdf.ps1"
+                if script_path.exists():
+                    cmd = [
+                        "powershell",
+                        "-ExecutionPolicy", "Bypass",
+                        "-File", str(script_path),
+                        "-PdfPath", str(pdf_path.resolve()),
+                        "-OutputDir", str(tmp_dir),
+                    ]
+                    res = subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=120)
+                    json_out = Path(tmp_dir) / "extracted_pages.json"
+                    if json_out.exists():
+                        with open(json_out, "r", encoding="utf-8-sig") as jf:
+                            ocr_pages = json.load(jf)
+                            ocr_data = []
+                            for p in ocr_pages:
+                                txt = p.get("text", "").strip()
+                                ocr_data.append({
+                                    "page_number": p.get("page_number", 1),
+                                    "text": txt,
+                                    "layout_boxes": [],
+                                    "char_count": len(txt),
+                                })
+                            if sum(p["char_count"] for p in ocr_data) > 0:
+                                logger.info(
+                                    "OCR fallback successfully extracted %d characters from %s",
+                                    sum(p["char_count"] for p in ocr_data),
+                                    pdf_path.name,
+                                )
+                                return ocr_data
+        except Exception as ocr_err:
+            logger.warning("Windows OCR fallback failed for %s: %s", pdf_path.name, ocr_err)
 
     return pages_data

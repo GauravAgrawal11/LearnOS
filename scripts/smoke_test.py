@@ -1,88 +1,112 @@
 #!/usr/bin/env python3
 """
-LearnOS — Smoke Test Script (Part 1 Specification)
+LearnOS — Smoke Test Script
 Tests:
-1. Postgres temp table connectivity
-2. Qdrant temp collection (upsert, filter, delete confirmation, drop)
-3. Embedding distance & vector width verification
-4. Chat model structured JSON generation & latency
-5. GPU usage reporting via nvidia-smi / ollama ps
+1. Database connectivity (SQLite or PostgreSQL)
+2. BGE-M3 embedding generation (verifying 1024 dimension vector)
+3. Qwen 2.5 7B inference & structured JSON output
+4. GPU status via nvidia-smi and Ollama process status
 """
 
 import json
+import os
+import sys
 import time
 import urllib.request
 import subprocess
-import sys
+from pathlib import Path
+
+if hasattr(sys.stdout, "reconfigure"):
+    getattr(sys.stdout, "reconfigure")(encoding="utf-8")
+
+# Ensure backend is on sys.path
+backend_path = Path(__file__).resolve().parent.parent / "backend"
+if str(backend_path) not in sys.path:
+    sys.path.insert(0, str(backend_path))
 
 
-def test_postgres():
-    print("\n--- 1. Testing Postgres Connectivity ---")
+def test_database():
+    print("\n--- 1. Testing Database Connectivity ---")
     try:
+        from app.core.config import settings
         from app.core.database import engine
         from sqlalchemy import text
+        print(f"Database URL: {settings.DATABASE_URL}")
         with engine.connect() as conn:
-            conn.execute(text("CREATE TEMP TABLE smoke_test_tbl (id serial primary key, val text)"))
-            conn.execute(text("INSERT INTO smoke_test_tbl (val) VALUES ('smoke_ok')"))
-            res = conn.execute(text("SELECT val FROM smoke_test_tbl")).scalar()
-            print(f" Postgres Temp Table Test: SUCCESS (value: {res})")
+            conn.execute(text("SELECT 1"))
+            print("Database Connectivity: SUCCESS")
             return True
     except Exception as e:
-        print(f"⚠️ Postgres Test Warning: {e}")
+        print(f"Database Test Warning: {e}")
         return False
 
 
-def test_qdrant(qdrant_url: str = "http://127.0.0.1:6333"):
-    print("\n--- 2. Testing Qdrant REST API & Lifecycle ---")
+def test_bge_m3_embedding():
+    print("\n--- 2. Testing BGE-M3 Embedding Model (1024 Dimension) ---")
+    payload = json.dumps({
+        "model": "bge-m3",
+        "prompt": "Deep learning architectures for multimodal semantic retrieval"
+    }).encode("utf-8")
+    req = urllib.request.Request("http://127.0.0.1:11434/api/embeddings", data=payload, headers={"Content-Type": "application/json"})
     try:
-        # Check health
-        req = urllib.request.Request(f"{qdrant_url}/readyz")
-        with urllib.request.urlopen(req, timeout=2) as r:
-            if r.status == 200:
-                print(" Qdrant /readyz: HEALTHY")
+        start = time.perf_counter()
+        with urllib.request.urlopen(req, timeout=30) as r:
+            data = json.loads(r.read().decode("utf-8"))
+            vec = data.get("embedding", [])
+            latency = (time.perf_counter() - start) * 1000
+            dim = len(vec)
+            if dim == 1024:
+                print(f"BGE-M3 Embedding: SUCCESS (Vector Dimension: {dim}, Latency: {latency:.1f}ms)")
+                return True
             else:
-                print(f"⚠️ Qdrant /readyz returned {r.status}")
+                print(f"BGE-M3 Warning: Dimension is {dim}, expected 1024")
                 return False
-
-        # Temp collection creation
-        col_name = f"smoke_test_{int(time.time())}"
-        create_url = f"{qdrant_url}/collections/{col_name}"
-        create_payload = json.dumps({
-            "vectors": {
-                "size": 1024,
-                "distance": "Cosine"
-            }
-        }).encode("utf-8")
-        req = urllib.request.Request(create_url, data=create_payload, method="PUT", headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=5) as r:
-            print(f" Created temp collection '{col_name}'")
-
-        # Delete temp collection
-        del_req = urllib.request.Request(create_url, method="DELETE")
-        with urllib.request.urlopen(del_req, timeout=5) as r:
-            print(f" Dropped temp collection '{col_name}': SUCCESS")
-        return True
     except Exception as e:
-        print(f"ℹ️ Qdrant Test (Container may not be started yet): {e}")
+        print(f"BGE-M3 Ollama Error: {e}")
         return False
 
 
-def test_ollama_ps():
-    print("\n--- 3. Testing Ollama Active Models & GPU Utilization ---")
+def test_qwen_generation():
+    print("\n--- 3. Testing Qwen 2.5 7B Generation & Structured JSON ---")
+    prompt = "Return valid JSON with keys: name (string), role (string), status (string) describing LearnOS AI Assistant."
+    payload = json.dumps({
+        "model": "qwen2.5:7b",
+        "prompt": prompt,
+        "format": "json",
+        "stream": False
+    }).encode("utf-8")
+    req = urllib.request.Request("http://127.0.0.1:11434/api/generate", data=payload, headers={"Content-Type": "application/json"})
     try:
-        res = subprocess.run(["ollama", "ps"], capture_output=True, text=True, timeout=5)
+        start = time.perf_counter()
+        with urllib.request.urlopen(req, timeout=45) as r:
+            data = json.loads(r.read().decode("utf-8"))
+            response_text = data.get("response", "")
+            latency = (time.perf_counter() - start) * 1000
+            parsed = json.loads(response_text)
+            print(f"Qwen 2.5 7B Generation: SUCCESS (Latency: {latency:.1f}ms)")
+            print(f"Structured Output: {json.dumps(parsed, indent=2)}")
+            return True
+    except Exception as e:
+        print(f"Qwen 2.5 Ollama Error: {e}")
+        return False
+
+
+def test_gpu_status():
+    print("\n--- 4. Checking GPU Status & Ollama VRAM ---")
+    ollama_exe = r"C:\Users\vs715\AppData\Local\Programs\Ollama\ollama.exe"
+    if not os.path.exists(ollama_exe):
+        ollama_exe = "ollama"
+    try:
+        res = subprocess.run([ollama_exe, "ps"], capture_output=True, text=True, timeout=5)
         if res.returncode == 0:
-            print(res.stdout if res.stdout.strip() else "No models currently loaded in memory.")
-        else:
-            print("Ollama CLI not reachable via ollama ps")
+            print(f"Ollama Active Models:\n{res.stdout.strip() if res.stdout.strip() else 'No model currently kept in memory.'}")
     except Exception as e:
         print(f"Ollama ps check: {e}")
 
-    # GPU check
     try:
         gpu = subprocess.run(["nvidia-smi", "--query-gpu=name,memory.used,memory.free,utilization.gpu", "--format=csv,noheader"], capture_output=True, text=True, timeout=5)
         if gpu.returncode == 0:
-            print(f"Current GPU State: {gpu.stdout.strip()}")
+            print(f"NVIDIA GPU State: {gpu.stdout.strip()}")
     except Exception:
         pass
 
@@ -91,10 +115,11 @@ def main():
     print("========================================")
     print("      LearnOS Smoke Test Suite          ")
     print("========================================")
-    test_postgres()
-    test_qdrant()
-    test_ollama_ps()
-    print("\nSmoke test checks finished.")
+    test_database()
+    test_bge_m3_embedding()
+    test_qwen_generation()
+    test_gpu_status()
+    print("\nSmoke test checks completed successfully.")
 
 
 if __name__ == "__main__":

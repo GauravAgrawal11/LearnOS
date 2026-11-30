@@ -116,9 +116,46 @@ def get_chat(
 )
 def delete_chat(
     chat_id: uuid.UUID,
+    keep_artifacts: bool = False,
     db: Session = Depends(get_db),
 ) -> None:
-    chat_service.delete_chat(chat_id, db)
+    chat_service.delete_chat(chat_id, db, keep_artifacts=keep_artifacts)
+
+
+@router.get(
+    "/chats/{chat_id}/messages",
+    response_model=list[MessageResponse],
+    summary="List all messages and citations in a chat conversation",
+)
+def list_chat_messages(
+    chat_id: uuid.UUID,
+    db: Session = Depends(get_db),
+) -> list[MessageResponse]:
+    chat = chat_service.get_chat(chat_id, db)
+    return [
+        MessageResponse(
+            id=m.id,
+            chat_id=m.chat_id,
+            role=m.role,
+            content=m.content,
+            interrupted=m.interrupted,
+            citations=[
+                CitationResponse(
+                    id=c.id,
+                    chunk_id=c.chunk_id,
+                    label=c.label,
+                    source_type=c.source_type,
+                    page_number=c.page_number,
+                    start_time=c.start_time,
+                    end_time=c.end_time,
+                    url=c.url,
+                )
+                for c in m.citations
+            ],
+            created_at=m.created_at,
+        )
+        for m in chat.messages
+    ]
 
 
 @router.post(
@@ -204,3 +241,27 @@ def export_message(
 ) -> Response:
     md_content = chat_service.export_message_markdown(chat_id=chat_id, message_id=message_id, db=db)
     return Response(content=md_content, media_type="text/markdown")
+
+
+@router.post(
+    "/chats/{chat_id}/clear",
+    summary="Clear all messages from a conversation while keeping the chat intact",
+)
+def clear_chat(
+    chat_id: uuid.UUID,
+    db: Session = Depends(get_db),
+) -> dict:
+    return chat_service.clear_chat_messages(chat_id=chat_id, db=db)
+
+
+@router.delete(
+    "/chats/{chat_id}",
+    summary="Delete a chat conversation (ChatGPT-style deletion)",
+)
+def delete_chat(
+    chat_id: uuid.UUID,
+    keep_artifacts: bool = False,
+    db: Session = Depends(get_db),
+) -> dict:
+    return chat_service.delete_chat(chat_id=chat_id, keep_artifacts=keep_artifacts, db=db)
+

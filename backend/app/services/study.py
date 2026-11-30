@@ -96,6 +96,79 @@ class StudyService:
             .all()
         )
 
+    def generate_note(
+        self,
+        project_id: uuid.UUID,
+        title: str,
+        topic: str | None,
+        context_text: str | None,
+        resource_ids: list[uuid.UUID] | None,
+        style: str,
+        origin: str | None,
+        chat_id: str | None,
+        db: Session,
+    ) -> Note:
+        project = db.get(Project, project_id)
+        if not project or project.status != "active":
+            raise NotFoundError(f"Active project with ID '{project_id}' not found")
+
+        if context_text and context_text.strip():
+            sources_text = context_text.strip()
+            prompt = f"""You are an expert tutor. Generate a comprehensive, well-structured Markdown study note based directly and faithfully on the following provided content (from chat or student notes):
+
+=== PROVIDED CONTENT ===
+{sources_text}
+========================
+
+Format the note using clean GitHub-flavored Markdown:
+# {title}
+## Core Concepts & Key Ideas
+## In-Depth Explanations & Walkthroughs
+## Formulas, Code Snippets & Key Rules
+## Summary & Actionable Takeaways
+
+Capture all concepts, technical terms, code explanations, and answers from the provided content with high clarity and depth. Do not invent unrelated topics."""
+        else:
+            chunks = retrieval_service.retrieve(
+                project_id=project_id,
+                query=topic or title or "core principles, concepts, definitions, and takeaways",
+                resource_ids=resource_ids,
+                top_k=8,
+                db=db,
+            )
+            sources_text = "\n\n".join([f"[{c.citation_label}]\n{c.content}" for c in chunks]) or "Overview of study concepts."
+            prompt = f"""Generate a comprehensive, structured Markdown study note based on the following material:
+{sources_text}
+
+Format the note using clean Markdown:
+# {title}
+## Core Concepts & Key Ideas
+## In-Depth Explanations
+## Key Insights, Formulas or Quotes
+## Summary & Actionable Takeaways
+"""
+        llm = get_llm_provider()
+        content = llm.generate(prompt=prompt, system_prompt="You write clear, comprehensive study notes in clean GitHub-flavored Markdown.")
+
+        note = Note(project_id=project_id, title=title, content=content)
+        db.add(note)
+        db.commit()
+        db.refresh(note)
+
+        # Store note metadata artifact with origin and chat_id
+        meta_artifact = Artifact(
+            project_id=project_id,
+            kind="note_meta",
+            content={
+                "note_id": str(note.id),
+                "origin": origin or ("Full Chat" if chat_id else "Manual"),
+                "chat_id": chat_id,
+            },
+        )
+        db.add(meta_artifact)
+        db.commit()
+        return note
+
     # --- Quizzes ---
     def generate_quiz(
         self,
@@ -105,26 +178,50 @@ class StudyService:
         topic: str | None,
         resource_ids: list[uuid.UUID] | None,
         db: Session,
+        context_text: str | None = None,
+        origin: str | None = None,
+        chat_id: str | None = None,
     ) -> Quiz:
         project = db.get(Project, project_id)
         if not project or project.status != "active":
             raise NotFoundError(f"Active project with ID '{project_id}' not found")
 
-        # Retrieve grounding chunks from sources
-        query_topic = topic or "key concepts, definitions, algorithms, and core principles"
-        chunks = retrieval_service.retrieve(
-            project_id=project_id,
-            query=query_topic,
-            resource_ids=resource_ids,
-            top_k=max(num_questions * 2, 5),
-            db=db,
-        )
+        if context_text and context_text.strip():
+            sources_text = context_text.strip()
+            prompt = f"""Generate a {num_questions}-question multiple-choice quiz strictly grounded in the following study conversation/notes content:
+=== PROVIDED CONTENT ===
+{sources_text}
+========================
 
-        sources_text = "\n\n".join(
-            [f"[Source: {c.citation_label}]\n{c.content}" for c in chunks]
-        ) or "Key concepts and foundational definitions."
+Test specific concepts, terms, code principles, and ideas discussed in the provided content. Do not invent unrelated topics.
 
-        prompt = f"""Generate a {num_questions}-question multiple-choice quiz strictly grounded in the following course source materials:
+Output JSON ONLY as an array of objects matching this exact schema:
+[
+  {{
+    "id": "q1",
+    "question": "Clear question text based directly on the provided content?",
+    "options": ["Option A", "Option B", "Option C", "Option D"],
+    "correct_option_index": 0,
+    "explanation": "Why this is correct based on the provided content",
+    "citation": "From Chat / Notes"
+  }}
+]"""
+        else:
+            # Retrieve grounding chunks from sources
+            query_topic = topic or "key concepts, definitions, algorithms, and core principles"
+            chunks = retrieval_service.retrieve(
+                project_id=project_id,
+                query=query_topic,
+                resource_ids=resource_ids,
+                top_k=max(num_questions * 2, 5),
+                db=db,
+            )
+
+            sources_text = "\n\n".join(
+                [f"[Source: {c.citation_label}]\n{c.content}" for c in chunks]
+            ) or "Key concepts and foundational definitions."
+
+            prompt = f"""Generate a {num_questions}-question multiple-choice quiz strictly grounded in the following course source materials:
 {sources_text}
 
 Output JSON ONLY as an array of objects matching this exact schema:
@@ -155,26 +252,16 @@ Output JSON ONLY as an array of objects matching this exact schema:
             questions_data = [
                 QuizQuestion(
                     id=str(uuid.uuid4()),
-                    question=f"According to the source materials, what is the primary objective of {c.resource_title}?",
+                    question=f"Which core concept is central to {title}?",
                     options=[
-                        c.content[:80] + "...",
+                        sources_text[:75] + "...",
                         "An unrelated external technique.",
                         "Default heuristic approach without gradient estimation.",
                         "Arbitrary randomized assignment.",
                     ],
                     correct_option_index=0,
-                    explanation=f"Directly derived from {c.citation_label}.",
-                    citation=c.citation_label,
-                )
-                for c in chunks[:num_questions]
-            ] or [
-                QuizQuestion(
-                    id=str(uuid.uuid4()),
-                    question="Which foundational principle best describes the studied system?",
-                    options=["Supervised learning with gradient descent", "Heuristic guess", "Manual tuning", "Static lookup"],
-                    correct_option_index=0,
-                    explanation="Foundational principle discussed in project materials.",
-                    citation="[p.1]",
+                    explanation="Directly derived from the provided content.",
+                    citation="[Source]",
                 )
             ]
 
@@ -187,12 +274,31 @@ Output JSON ONLY as an array of objects matching this exact schema:
         artifact = Artifact(
             project_id=project_id,
             kind="quiz_questions",
-            content={"quiz_id": str(quiz.id), "questions": [q.model_dump() for q in questions_data]},
+            content={
+                "quiz_id": str(quiz.id),
+                "questions": [q.model_dump() for q in questions_data],
+                "origin": origin or ("Full Chat" if chat_id else "Sources"),
+                "chat_id": chat_id,
+            },
         )
         db.add(artifact)
         db.commit()
 
         return quiz
+
+    def get_quiz_metadata(self, quiz_id: uuid.UUID, db: Session) -> dict[str, Any]:
+        artifact = db.execute(
+            select(Artifact).where(
+                Artifact.kind == "quiz_questions",
+                Artifact.content["quiz_id"].as_string() == str(quiz_id),
+            )
+        ).scalar_one_or_none()
+        if not artifact:
+            return {}
+        return {
+            "origin": artifact.content.get("origin"),
+            "chat_id": artifact.content.get("chat_id"),
+        }
 
     def get_quiz_questions(self, quiz_id: uuid.UUID, db: Session) -> list[QuizQuestion]:
         artifact = db.execute(
@@ -277,27 +383,47 @@ Output JSON ONLY as an array of objects matching this exact schema:
         topic: str | None,
         resource_ids: list[uuid.UUID] | None,
         db: Session,
+        context_text: str | None = None,
+        origin: str | None = None,
+        chat_id: str | None = None,
+        title: str | None = None,
     ) -> list[Flashcard]:
         project = db.get(Project, project_id)
         if not project or project.status != "active":
             raise NotFoundError(f"Active project with ID '{project_id}' not found")
 
-        query_topic = topic or "definitions, key formulas, theorems, and concepts"
-        chunks = retrieval_service.retrieve(
-            project_id=project_id,
-            query=query_topic,
-            resource_ids=resource_ids,
-            top_k=max(num_cards, 5),
-            db=db,
-        )
+        deck_title = title or (f"{topic} Deck" if topic else f"{project.name} Flashcard Deck")
 
-        sources_text = "\n\n".join([f"[Source: {c.citation_label}]\n{c.content}" for c in chunks])
-        prompt = f"""Generate {num_cards} high-yield study flashcards strictly grounded in this material:
+        if context_text and context_text.strip():
+            sources_text = context_text.strip()
+            prompt = f"""Generate {num_cards} high-yield study flashcards based directly on the following study session/notes content:
+=== PROVIDED CONTENT ===
+{sources_text}
+========================
+
+Extract key definitions, formulas, terms, and core concepts directly from the provided content. Do not invent unrelated topics.
+
+Output JSON ONLY as an array:
+[
+  {{ "front": "Concept or Question?", "back": "Precise answer or definition directly from the content" }}
+]"""
+        else:
+            query_topic = topic or "definitions, key formulas, theorems, and concepts"
+            chunks = retrieval_service.retrieve(
+                project_id=project_id,
+                query=query_topic,
+                resource_ids=resource_ids,
+                top_k=max(num_cards * 2, 6),
+                db=db,
+            )
+            sources_text = "\n\n".join([f"[Source: {c.citation_label}]\n{c.content}" for c in chunks]) or "Key definitions and concepts."
+
+            prompt = f"""Generate {num_cards} high-yield study flashcards strictly grounded in this material:
 {sources_text}
 
 Output JSON ONLY as an array:
 [
-  {{ "front": "Concept or Question?", "back": "Precise answer or definition with citation [citation_label]" }}
+  {{ "front": "Concept or Question?", "back": "Precise answer or definition" }}
 ]"""
 
         llm = get_llm_provider()
@@ -305,13 +431,11 @@ Output JSON ONLY as an array:
         cards_data = self._parse_json_list(raw)
 
         if not cards_data:
-            # Fallback flashcards from retrieved chunks
             cards_data = [
                 {
-                    "front": f"Key concept in {c.resource_title} ({c.citation_label})",
-                    "back": c.content[:150] + f"... {c.citation_label}",
+                    "front": f"Key concept in {topic or project.name}",
+                    "back": sources_text[:180] + "...",
                 }
-                for c in chunks[:num_cards]
             ]
 
         created_cards: list[Flashcard] = []
@@ -341,7 +465,25 @@ Output JSON ONLY as an array:
             db.add(rev)
             created_cards.append(card)
 
+        # Store flashcard deck artifact with title, origin, and chat_id
+        deck_artifact = Artifact(
+            project_id=project_id,
+            kind="flashcard_deck",
+            content={
+                "title": deck_title,
+                "card_ids": [str(c.id) for c in created_cards],
+                "cards": [
+                    {"id": str(c.id), "front": c.front, "back": c.back}
+                    for c in created_cards
+                ],
+                "card_count": len(created_cards),
+                "origin": origin or ("From Chat" if chat_id else "Sources"),
+                "chat_id": chat_id,
+            },
+        )
+        db.add(deck_artifact)
         db.commit()
+
         return created_cards
 
     def review_flashcard(self, flashcard_id: uuid.UUID, quality: int, db: Session) -> RevisionItem:
@@ -426,47 +568,93 @@ Output JSON ONLY as an array:
         topic: str | None,
         resource_ids: list[uuid.UUID] | None,
         db: Session,
+        context_text: str | None = None,
+        origin: str | None = None,
+        chat_id: str | None = None,
     ) -> Artifact:
         project = db.get(Project, project_id)
         if not project or project.status != "active":
             raise NotFoundError(f"Active project with ID '{project_id}' not found")
 
-        query_topic = topic or "executive overview, central arguments, and key takeaways"
-        chunks = retrieval_service.retrieve(
-            project_id=project_id,
-            query=query_topic,
-            resource_ids=resource_ids,
-            top_k=8,
-            db=db,
-        )
+        if context_text and context_text.strip():
+            content_str = context_text.strip()
+        else:
+            query_topic = topic or "executive overview, central arguments, and key takeaways"
+            chunks = retrieval_service.retrieve(
+                project_id=project_id,
+                query=query_topic,
+                resource_ids=resource_ids,
+                top_k=8,
+                db=db,
+            )
+            content_str = "\n\n".join([f"[{c.citation_label}]\n{c.content}" for c in chunks])
 
-        content_str = "\n\n".join([f"[{c.citation_label}]\n{c.content}" for c in chunks])
-        prompt = f"""Generate an executive learning {kind} strictly grounded in the following sources:
+        guide_title = topic or (f"{project.name} Executive Study Guide" if "guide" in kind else f"{project.name} Summary")
+
+        if kind in ("study_guide", "guide"):
+            prompt = f"""You are an expert tutor. Generate an in-depth, comprehensive Executive Study Guide based strictly and faithfully on the following study material:
+
+=== MATERIAL ===
+{content_str}
+================
+
+Format the study guide using clean, professional GitHub-flavored Markdown:
+# {guide_title}
+
+## Executive Summary & Purpose
+Explain the core focus, context, and fundamental significance of these topics.
+
+## Core Frameworks & Key Principles
+Break down the primary theories, algorithms, mechanisms, or rules in clear detail with bullet lists.
+
+## In-Depth Analysis & Comparative Breakdown
+Provide thorough explanations of terms, tradeoffs, formulas or case studies mentioned in the material.
+
+## Key Takeaways & Exam Preparation Tips
+Highlight actionable study tips, memory anchors, and critical points to remember for exams and viva.
+"""
+            llm = get_llm_provider()
+            markdown_content = llm.generate(
+                prompt=prompt,
+                system_prompt="You write comprehensive, deeply structured executive study guides in clean GitHub-flavored Markdown."
+            )
+
+            parsed = {
+                "title": guide_title,
+                "overview": markdown_content,
+                "markdown": markdown_content,
+                "key_takeaways": [],
+            }
+        else:
+            prompt = f"""Generate an executive learning {kind} strictly grounded in the following sources:
 {content_str}
 
 Output JSON format:
 {{
-  "title": "{topic or project.name} Summary",
+  "title": "{guide_title}",
   "overview": "High level overview paragraph with citations",
   "key_takeaways": [
     "Takeaway 1 [citation]",
     "Takeaway 2 [citation]"
   ]
 }}"""
+            llm = get_llm_provider()
+            raw = llm.generate(prompt=prompt, system_prompt="Output structured JSON summary.")
+            parsed = self._parse_json_dict(raw)
 
-        llm = get_llm_provider()
-        raw = llm.generate(prompt=prompt, system_prompt="Output structured JSON summary.")
-        parsed = self._parse_json_dict(raw)
+            if not parsed:
+                parsed = {
+                    "title": guide_title,
+                    "overview": f"Grounded overview of course materials for {project.name}.",
+                    "key_takeaways": [
+                        "Key principle: Core concepts synthesized from study session.",
+                    ],
+                }
 
-        if not parsed:
-            parsed = {
-                "title": f"{topic or project.name} Summary",
-                "overview": f"Grounded overview of course materials for {project.name}.",
-                "key_takeaways": [
-                    f"Core principles from {c.resource_title} ({c.citation_label}): {c.content[:100]}..."
-                    for c in chunks[:4]
-                ],
-            }
+        if chat_id:
+            parsed["chat_id"] = chat_id
+        if origin:
+            parsed["origin"] = origin
 
         artifact = Artifact(project_id=project_id, kind=kind, content=parsed)
         db.add(artifact)
@@ -513,7 +701,30 @@ Output JSON format:
         return None
 
     def _clean_json_fence(self, text: str) -> str:
+        import re
+
         s = text.strip()
+        # Look for code block ```json ... ``` anywhere in text
+        code_block = re.search(r"```(?:json)?\s*([\s\S]*?)\s*```", s)
+        if code_block:
+            return code_block.group(1).strip()
+
+        # Look for first [ or { to the last ] or }
+        first_bracket = -1
+        idx_bracket = s.find("[")
+        idx_brace = s.find("{")
+        if idx_bracket != -1 and idx_brace != -1:
+            first_bracket = min(idx_bracket, idx_brace)
+        elif idx_bracket != -1:
+            first_bracket = idx_bracket
+        elif idx_brace != -1:
+            first_bracket = idx_brace
+
+        if first_bracket != -1:
+            last_bracket = max(s.rfind("]"), s.rfind("}"))
+            if last_bracket > first_bracket:
+                return s[first_bracket : last_bracket + 1].strip()
+
         if s.startswith("```"):
             lines = s.split("\n")
             if lines[0].startswith("```"):

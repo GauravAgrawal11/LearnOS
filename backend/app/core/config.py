@@ -70,7 +70,7 @@ class Settings(BaseSettings):
     RATE_LIMIT_MODEL_CALLS_PER_MINUTE: int = Field(default=60, ge=1)
 
     # Web Search (section 0.11)
-    WEB_SEARCH_ENABLED: bool = False
+    WEB_SEARCH_ENABLED: bool = True
     WEB_SEARCH_PROVIDER: Literal["searxng", "brave", "tavily", "serper"] = "searxng"
     SEARXNG_BASE_URL: str = "http://127.0.0.1:8080"
     BRAVE_API_KEY: str | None = None

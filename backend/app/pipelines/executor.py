@@ -143,7 +143,7 @@ class PipelineExecutor:
                 segments = stt.transcribe(resolved_path)
                 chunks = chunk_speech_transcript(segments)
                 asset.text_status = "ready"
-            elif ext in (".txt", ".md"):
+            elif ext in (".txt", ".md", ".py", ".json", ".js", ".ts", ".cpp", ".c", ".java"):
                 from app.pipelines.chunker import chunk_text_content
                 raw_text = resolved_path.read_text(encoding="utf-8", errors="replace")
                 chunks = chunk_text_content(raw_text, title=asset.title or resolved_path.name)

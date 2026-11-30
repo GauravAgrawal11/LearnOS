@@ -39,6 +39,8 @@ class NoteResponse(BaseModel):
     resource_id: uuid.UUID | None = None
     title: str
     content: str
+    origin: str | None = None
+    chat_id: str | None = None
     highlights: list[HighlightResponse] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
@@ -47,6 +49,16 @@ class NoteResponse(BaseModel):
 
 
 # --- Quizzes ---
+class NoteGenerateRequest(BaseModel):
+    title: str = Field(default="Generated Study Note", max_length=255)
+    topic: str | None = None
+    context_text: str | None = None
+    resource_ids: list[uuid.UUID] | None = None
+    style: str = Field(default="comprehensive", description="comprehensive | key_points | summary")
+    origin: str | None = "manual"
+    chat_id: str | None = None
+
+
 class QuizQuestion(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     question: str
@@ -61,6 +73,9 @@ class QuizGenerateRequest(BaseModel):
     num_questions: int = Field(default=5, ge=1, le=20)
     topic: str | None = None
     resource_ids: list[uuid.UUID] | None = None
+    context_text: str | None = None
+    origin: str | None = "manual"
+    chat_id: str | None = None
 
 
 class QuizResponse(BaseModel):
@@ -68,6 +83,8 @@ class QuizResponse(BaseModel):
     project_id: uuid.UUID
     title: str
     questions: list[QuizQuestion]
+    origin: str | None = None
+    chat_id: str | None = None
     created_at: datetime
 
     model_config = {"from_attributes": True}
@@ -98,8 +115,12 @@ class FlashcardCreate(BaseModel):
 
 class FlashcardGenerateRequest(BaseModel):
     num_cards: int = Field(default=5, ge=1, le=20)
+    title: str | None = None
     topic: str | None = None
     resource_ids: list[uuid.UUID] | None = None
+    context_text: str | None = None
+    origin: str | None = "manual"
+    chat_id: str | None = None
 
 
 class FlashcardResponse(BaseModel):
@@ -125,6 +146,9 @@ class ArtifactGenerateRequest(BaseModel):
     kind: str = Field(default="summary", description="summary | study_guide | cheat_sheet")
     topic: str | None = None
     resource_ids: list[uuid.UUID] | None = None
+    context_text: str | None = None
+    origin: str | None = "manual"
+    chat_id: str | None = None
 
 
 class ArtifactResponse(BaseModel):
@@ -135,3 +159,4 @@ class ArtifactResponse(BaseModel):
     created_at: datetime
 
     model_config = {"from_attributes": True}
+

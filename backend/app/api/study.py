@@ -15,6 +15,7 @@ from app.schemas.study import (
     HighlightCreate,
     HighlightResponse,
     NoteCreate,
+    NoteGenerateRequest,
     NoteResponse,
     NoteUpdate,
     QuizAttemptResponse,
@@ -58,6 +59,42 @@ def create_note(
     )
 
 
+@router.post(
+    "/projects/{project_id}/notes/generate",
+    response_model=NoteResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Generate a comprehensive study note from context or sources",
+)
+def generate_note(
+    project_id: uuid.UUID,
+    payload: NoteGenerateRequest,
+    db: Session = Depends(get_db),
+) -> NoteResponse:
+    note = study_service.generate_note(
+        project_id=project_id,
+        title=payload.title,
+        topic=payload.topic,
+        context_text=payload.context_text,
+        resource_ids=payload.resource_ids,
+        style=payload.style,
+        origin=payload.origin,
+        chat_id=payload.chat_id,
+        db=db,
+    )
+    return NoteResponse(
+        id=note.id,
+        project_id=note.project_id,
+        resource_id=note.resource_id,
+        title=note.title,
+        content=note.content,
+        origin=payload.origin,
+        chat_id=payload.chat_id,
+        highlights=[],
+        created_at=note.created_at,
+        updated_at=note.updated_at,
+    )
+
+
 @router.get(
     "/projects/{project_id}/notes",
     response_model=list[NoteResponse],
@@ -68,6 +105,15 @@ def list_notes(
     db: Session = Depends(get_db),
 ) -> list[NoteResponse]:
     notes = study_service.list_notes(project_id, db)
+    from app.models.study import Artifact
+    meta_artifacts = db.execute(
+        select(Artifact).where(
+            Artifact.project_id == project_id,
+            Artifact.kind == "note_meta",
+        )
+    ).scalars().all()
+    meta_map = {a.content.get("note_id"): a.content for a in meta_artifacts}
+
     return [
         NoteResponse(
             id=n.id,
@@ -75,6 +121,8 @@ def list_notes(
             resource_id=n.resource_id,
             title=n.title,
             content=n.content,
+            origin=meta_map.get(str(n.id), {}).get("origin"),
+            chat_id=meta_map.get(str(n.id), {}).get("chat_id"),
             highlights=[
                 HighlightResponse(
                     id=h.id,
@@ -230,14 +278,20 @@ def generate_quiz(
         num_questions=payload.num_questions,
         topic=payload.topic,
         resource_ids=payload.resource_ids,
+        context_text=payload.context_text,
+        origin=payload.origin,
+        chat_id=payload.chat_id,
         db=db,
     )
     questions = study_service.get_quiz_questions(quiz.id, db)
+    meta = study_service.get_quiz_metadata(quiz.id, db)
     return QuizResponse(
         id=quiz.id,
         project_id=quiz.project_id,
         title=quiz.title,
         questions=questions,
+        origin=meta.get("origin") or payload.origin,
+        chat_id=meta.get("chat_id") or payload.chat_id,
         created_at=quiz.created_at,
     )
 
@@ -263,6 +317,8 @@ def list_quizzes(project_id: uuid.UUID, db: Session = Depends(get_db)) -> list[Q
             project_id=q.project_id,
             title=q.title,
             questions=study_service.get_quiz_questions(q.id, db),
+            origin=study_service.get_quiz_metadata(q.id, db).get("origin"),
+            chat_id=study_service.get_quiz_metadata(q.id, db).get("chat_id"),
             created_at=q.created_at,
         )
         for q in quizzes
@@ -284,13 +340,16 @@ def get_quiz(
         from app.core.errors import NotFoundError
         raise NotFoundError(f"Quiz with ID '{quiz_id}' not found")
     questions = study_service.get_quiz_questions(quiz.id, db)
+    meta = study_service.get_quiz_metadata(quiz.id, db)
     return QuizResponse(
         id=quiz.id,
         project_id=quiz.project_id,
         title=quiz.title,
         questions=questions,
+        origin=meta.get("origin"),
         created_at=quiz.created_at,
     )
+
 
 
 @router.post(
@@ -316,6 +375,23 @@ def submit_quiz_attempt(
     )
 
 
+@router.delete(
+    "/quizzes/{quiz_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete a quiz",
+)
+def delete_quiz(
+    quiz_id: uuid.UUID,
+    db: Session = Depends(get_db),
+):
+    from app.models.study import Quiz, Artifact
+    quiz = db.get(Quiz, quiz_id)
+    if quiz:
+        db.delete(quiz)
+        db.commit()
+    return None
+
+
 # --- Flashcards Endpoints ---
 @router.post(
     "/projects/{project_id}/flashcards/generate",
@@ -333,6 +409,10 @@ def generate_flashcards(
         num_cards=payload.num_cards,
         topic=payload.topic,
         resource_ids=payload.resource_ids,
+        context_text=payload.context_text,
+        origin=payload.origin,
+        chat_id=payload.chat_id,
+        title=payload.title,
         db=db,
     )
     return [
@@ -476,6 +556,9 @@ def generate_artifact(
         kind=payload.kind,
         topic=payload.topic,
         resource_ids=payload.resource_ids,
+        context_text=payload.context_text,
+        origin=payload.origin,
+        chat_id=payload.chat_id,
         db=db,
     )
     return ArtifactResponse(

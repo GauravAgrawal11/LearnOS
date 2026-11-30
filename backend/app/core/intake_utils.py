@@ -146,8 +146,9 @@ def verify_file_magic(content: bytes, filename: str) -> tuple[str, str]:
     if (content.startswith(b"ID3") or content[:2] == b"\xff\xfb") and lower_name.endswith(".mp3"):
         return "file", "audio/mpeg"
 
-    # Text / Markdown / CSV
-    if lower_name.endswith(".txt") or lower_name.endswith(".md") or lower_name.endswith(".csv"):
+    # Text / Markdown / CSV / Code files (.py, etc.)
+    text_extensions = (".txt", ".md", ".csv", ".py", ".json", ".js", ".ts", ".cpp", ".c", ".java")
+    if any(lower_name.endswith(ext) for ext in text_extensions):
         try:
             content.decode("utf-8-sig")
         except UnicodeDecodeError:
@@ -160,10 +161,14 @@ def verify_file_magic(content: bytes, filename: str) -> tuple[str, str]:
             return "file", "text/csv"
         elif lower_name.endswith(".md"):
             return "file", "text/markdown"
+        elif lower_name.endswith(".py"):
+            return "file", "text/x-python"
+        elif lower_name.endswith(".json"):
+            return "file", "application/json"
         return "file", "text/plain"
 
     raise AppError(
-        f"Unsupported file format for '{filename}'. Supported: PDF, MP4, MKV, WebM, MP3, WAV, CSV, XLSX, TXT, MD.",
+        f"Unsupported file format for '{filename}'. Supported: PDF, MP4, MKV, WebM, MP3, WAV, CSV, XLSX, TXT, MD, PY, JSON.",
         code="UNSUPPORTED_FILE_TYPE",
         status_code=400,
     )
