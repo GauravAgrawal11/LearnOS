@@ -1,7 +1,6 @@
 import re
 from typing import Any
 
-
 # Internal phrases that must never leak into responses
 LEAK_PHRASES_REGEX = re.compile(
     r"(?i)\b("

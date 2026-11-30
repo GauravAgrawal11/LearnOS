@@ -90,10 +90,10 @@ def extract_pdf_pages(pdf_path: Path) -> list[dict[str, Any]]:
                         "-PdfPath", str(pdf_path.resolve()),
                         "-OutputDir", str(tmp_dir),
                     ]
-                    res = subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=120)
+                    subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=120)
                     json_out = Path(tmp_dir) / "extracted_pages.json"
                     if json_out.exists():
-                        with open(json_out, "r", encoding="utf-8-sig") as jf:
+                        with open(json_out, encoding="utf-8-sig") as jf:
                             ocr_pages = json.load(jf)
                             ocr_data = []
                             for p in ocr_pages:

@@ -37,9 +37,14 @@ TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_
 @pytest.fixture(autouse=True)
 def setup_test_db() -> Generator[None]:
     """Creates all tables before each test and drops them afterwards."""
+    old_app_env = settings.APP_ENV
+    settings.APP_ENV = "test"
     Base.metadata.create_all(bind=test_engine)
-    yield
-    Base.metadata.drop_all(bind=test_engine)
+    try:
+        yield
+    finally:
+        Base.metadata.drop_all(bind=test_engine)
+        settings.APP_ENV = old_app_env
 
 
 @pytest.fixture

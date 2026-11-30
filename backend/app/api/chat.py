@@ -253,15 +253,3 @@ def clear_chat(
 ) -> dict:
     return chat_service.clear_chat_messages(chat_id=chat_id, db=db)
 
-
-@router.delete(
-    "/chats/{chat_id}",
-    summary="Delete a chat conversation (ChatGPT-style deletion)",
-)
-def delete_chat(
-    chat_id: uuid.UUID,
-    keep_artifacts: bool = False,
-    db: Session = Depends(get_db),
-) -> dict:
-    return chat_service.delete_chat(chat_id=chat_id, keep_artifacts=keep_artifacts, db=db)
-

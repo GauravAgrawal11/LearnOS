@@ -155,6 +155,8 @@ class MockLLMProvider(BaseLLMProvider):
 
 
 def get_llm_provider() -> BaseLLMProvider:
+    if settings.APP_ENV == "test":
+        return MockLLMProvider()
     if settings.LLM_PROVIDER == "ollama":
         return OllamaLLMProvider()
     return MockLLMProvider()

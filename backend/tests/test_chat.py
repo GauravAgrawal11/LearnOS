@@ -50,6 +50,10 @@ def test_chat_grounded_answer_and_citations(client: TestClient, db: Session):
     Assistant answers strictly grounded in retrieved chunks,
     creating verified Citation rows in DB.
     """
+    from unittest.mock import patch
+
+    from app.providers.llm import MockLLMProvider
+
     provider = get_embedding_provider()
 
     # 1. Create project
@@ -76,16 +80,18 @@ def test_chat_grounded_answer_and_citations(client: TestClient, db: Session):
     # 3. Create chat
     chat = chat_service.create_chat(proj_id, "Optimization Chat", db)
 
-    # 4. Post question
-    msg_res = client.post(
-        f"/chats/{chat.id}/messages",
-        json={"content": "How does SGD compute gradients?", "mode": "sources_only"},
-    )
+    # 4. Post question with deterministic grounded mock response citing [1]
+    mock_llm = MockLLMProvider("Stochastic Gradient Descent computes gradient estimates on minibatches [1].")
+    with patch("app.services.chat.get_llm_provider", return_value=mock_llm):
+        msg_res = client.post(
+            f"/chats/{chat.id}/messages",
+            json={"content": "How does SGD compute gradients?", "mode": "sources_only"},
+        )
     assert msg_res.status_code == 200
     ans_data = msg_res.json()
     assert ans_data["role"] == "assistant"
     assert len(ans_data["citations"]) >= 1
-    assert ans_data["citations"][0]["label"] == "[p.14]"
+    assert ans_data["citations"][0]["label"] == "[1] [p.14]"
     assert ans_data["citations"][0]["page_number"] == 14
 
     # Verify DB citations

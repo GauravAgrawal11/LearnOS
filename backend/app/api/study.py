@@ -384,7 +384,7 @@ def delete_quiz(
     quiz_id: uuid.UUID,
     db: Session = Depends(get_db),
 ):
-    from app.models.study import Quiz, Artifact
+    from app.models.study import Quiz
     quiz = db.get(Quiz, quiz_id)
     if quiz:
         db.delete(quiz)

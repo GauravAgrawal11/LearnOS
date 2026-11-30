@@ -19,7 +19,7 @@ from app.providers.web_search import SearchResultItem, get_web_search_provider
 from app.services.memory import memory_service
 from app.services.query_router import is_chitchat_query
 from app.services.retrieval import RetrievedChunk, retrieval_service
-from app.services.text_postprocessor import clean_answer_postprocess, normalize_markdown_text
+from app.services.text_postprocessor import clean_answer_postprocess
 
 
 class ChatService:

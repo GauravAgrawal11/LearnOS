@@ -1,12 +1,12 @@
 import json
 import uuid
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.services.chat import chat_service
-from app.providers.web_search import SearchResultItem
 
 
 @pytest.mark.parametrize("greeting", [

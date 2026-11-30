@@ -619,7 +619,7 @@ Highlight actionable study tips, memory anchors, and critical points to remember
                 system_prompt="You write comprehensive, deeply structured executive study guides in clean GitHub-flavored Markdown."
             )
 
-            parsed = {
+            parsed: dict[str, Any] = {
                 "title": guide_title,
                 "overview": markdown_content,
                 "markdown": markdown_content,
@@ -640,9 +640,11 @@ Output JSON format:
 }}"""
             llm = get_llm_provider()
             raw = llm.generate(prompt=prompt, system_prompt="Output structured JSON summary.")
-            parsed = self._parse_json_dict(raw)
+            parsed_json = self._parse_json_dict(raw)
 
-            if not parsed:
+            if parsed_json:
+                parsed = parsed_json
+            else:
                 parsed = {
                     "title": guide_title,
                     "overview": f"Grounded overview of course materials for {project.name}.",

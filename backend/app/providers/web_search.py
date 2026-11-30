@@ -110,7 +110,8 @@ class DuckDuckGoWebSearchProvider(BaseWebSearchProvider):
 
                     title = h2_tag.get_text(strip=True) if h2_tag else ""
                     snippet = snippet_tag.get_text(strip=True) if snippet_tag else ""
-                    raw_url = url_tag.get("href", "").strip() if url_tag else ""
+                    href_val = url_tag.get("href") if url_tag else None
+                    raw_url = href_val.strip() if isinstance(href_val, str) else ""
                     if not raw_url and url_tag:
                         raw_url = url_tag.get_text(strip=True)
 
